@@ -1,0 +1,19 @@
+@"
+# Centralized Bill and Payment Tracking System for Raymond
+
+A cloud-hosted Progressive Web Application for centralized bill management,
+Excel ingestion, payment tracking, ICD monitoring and due-date notifications.
+
+## Technology Stack
+
+- Java 21 LTS
+- Spring Boot
+- Spring MVC and REST API
+- HTML5, Thymeleaf, Tailwind CSS and Vanilla JavaScript
+- PostgreSQL
+- Spring JDBC
+- Flyway
+- Apache POI
+- Docker
+- GitHub Actions
+"@ | Set-Content README.md -Encoding utf8
