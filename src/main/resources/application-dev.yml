@@ -1,0 +1,7 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5433/raymond_payment_tracker
+
+logging:
+  level:
+    com.raymond.payment_tracker: DEBUG

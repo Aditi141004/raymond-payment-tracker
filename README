@@ -1,19 +1,192 @@
-@"
 # Centralized Bill and Payment Tracking System for Raymond
 
-A cloud-hosted Progressive Web Application for centralized bill management,
-Excel ingestion, payment tracking, ICD monitoring and due-date notifications.
+A Progressive Web Application for centralized bill management, payment tracking,
+ICD monitoring and due-date notifications.
 
 ## Technology Stack
 
 - Java 21 LTS
-- Spring Boot
+- Spring Boot 4.2.0
 - Spring MVC and REST API
-- HTML5, Thymeleaf, Tailwind CSS and Vanilla JavaScript
+- Thymeleaf, HTML5, Tailwind CSS and Vanilla JavaScript
 - PostgreSQL
 - Spring JDBC
 - Flyway
-- Apache POI
-- Docker
-- GitHub Actions
-"@ | Set-Content README.md -Encoding utf8
+- Docker and Docker Compose
+
+## Frontend CSS Build
+
+The UI uses Thymeleaf templates, Tailwind CSS v4, local Lucide SVGs, custom CSS
+and vanilla JavaScript. Tailwind source is kept at
+`src/main/frontend/css/app.css`; its generated stylesheet and selected Lucide
+assets are written to Spring Boot static resources and are excluded from Git.
+Run the reproducible frontend and PWA asset build from the project root:
+
+```powershell
+npm.cmd ci
+npm.cmd run build:css
+```
+
+The build produces the Tailwind stylesheet, selected Lucide SVGs and the PNG
+application icons using Node.js built-in APIs only. Generated assets are ignored
+by Git and reproducible from the committed source scripts. Node.js is a build
+tool only; Spring Boot serves the finished static resources.
+
+During development, keep the CSS watcher running in a separate terminal:
+
+```powershell
+npm.cmd run watch:css
+```
+
+Build the CSS before starting Spring Boot so `/css/app.css` and local icons are
+present in the static resources. The protected dashboard is available at
+`http://localhost:8080/dashboard`. Unauthenticated users are directed to the
+custom `/login` page; development authentication continues to use Spring Boot's
+temporary generated account.
+
+## PWA Foundation
+
+The web app manifest is served at `/manifest.webmanifest`. The layouts reference
+the manifest and locally generated icons. The root-scoped `/service-worker.js`
+caches only the public CSS, JavaScript, application icons and standalone
+`/offline.html` page. Application navigations always use the network; when the
+network is unavailable, the worker returns the offline information page instead.
+Authenticated HTML, API data, uploads, reports, actuator responses, credentials,
+CSRF tokens and session data are not stored in Cache Storage.
+
+To check offline fallback locally, first run `npm.cmd run build:css` and start
+the application on `localhost`. Open it in a browser, wait for the service
+worker to show as activated in Developer Tools, then use the browser's Network
+panel to switch to Offline and navigate to `/dashboard`. The offline page should
+explain that financial records require a connection. Restore network access and
+use its Retry connection button. This test does not require opening or using
+client financial records.
+
+Installation is user-initiated from the existing More menu when the browser
+offers an install prompt. Other browsers show manual browser-menu guidance.
+Service worker updates wait for user approval; the page offers a refresh action
+and defers it while forms contain unsaved or submitted data.
+
+For service worker troubleshooting, use a secure context (`localhost` is
+supported), confirm `/service-worker.js` and `/manifest.webmanifest` return
+their actual resources, and check the browser's Application/Service Workers
+panel for registration errors. If replacing an old development worker, remove
+only this application's registration and `raymond-payment-tracker-public-*`
+cache entries; unrelated origin caches are not part of this app.
+
+## Automated Testing
+
+Integration tests run with the `test` profile and a disposable PostgreSQL 17
+Testcontainers database. Spring Boot's `@ServiceConnection` supplies the JDBC
+connection details from the container, which uses a dynamically allocated host
+port and test-only database credentials. The Spring test context owns the
+container lifecycle; compatible test classes share the cached context, and
+Docker removes the container automatically when the test JVM exits.
+
+Docker Desktop must be running and its engine available. Tests intentionally do
+not skip when Docker is unavailable. They never use `localhost:5433`, production
+database settings, or `.env`; there is no H2 fallback. `application-test.yml`
+provides isolated logging, pool, test authentication and notification settings.
+Flyway remains enabled against the isolated PostgreSQL instance; no business
+migrations are needed for the current test suite.
+
+From a clean checkout, build generated frontend assets before Maven verification.
+These commands use the existing Testcontainers configuration and do not require
+development database credentials or `.env`.
+
+```powershell
+npm.cmd ci
+npm.cmd run build:css
+.\mvnw.cmd -B -ntp clean verify
+```
+
+On Linux:
+
+```bash
+npm ci
+npm run build:css
+chmod +x ./mvnw
+./mvnw -B -ntp clean verify
+```
+
+Surefire XML and text reports are written to `target/surefire-reports`. The
+Surefire test JVM is started with `-Duser.timezone=UTC`; business date logic
+continues to use `Asia/Kolkata`, and test database sessions use UTC.
+
+Troubleshooting:
+
+- If Testcontainers reports that Docker is unavailable, start Docker Desktop and
+  verify the Docker engine before rerunning Maven.
+- If PostgreSQL image startup fails, check Docker Hub access and available disk
+  space; Testcontainers uses a random host port, not the development port 5433.
+- If a static-resource test fails after `mvn clean`, rerun
+  `npm.cmd run build:css` before Maven so the generated CSS and icons exist.
+- If timezone tests fail, confirm Maven is using the configured Surefire fork
+  and that no custom Surefire arguments replace the configured UTC argument.
+- Tests require no `.env` copy and do not read development database credentials.
+
+## Continuous Integration
+
+The GitHub Actions workflow runs for pushes to `main` and `feature/**`, pull
+requests targeting `main`, and manual dispatch. It uses Ubuntu 24.04, Temurin
+Java 21, Node.js 24 and UTC. Maven and npm dependencies are cached, checkout
+credentials are not persisted, and Docker availability is checked before the
+existing Testcontainers-backed Maven verification. The workflow builds and
+checks frontend/PWA assets before Maven, then verifies those assets are packaged
+in the executable JAR.
+
+The executable JAR is uploaded after a successful build, and Surefire reports
+are uploaded when available, including after test failures. Both artifacts are
+retained for seven days. The local Windows and Linux commands above reproduce
+the build and verification steps; the Linux command includes the wrapper
+permission fix used by CI.
+
+## Local Development
+
+The local PostgreSQL service listens on `localhost:5433`. Copy `.env.example` to
+`.env` and set a strong local password; do not commit `.env`. Docker Compose reads
+`.env` itself, but Spring Boot does not. The PowerShell launcher explicitly reads
+the simple `KEY=value` entries from `.env`, sets the required variables only in
+the launcher process environment, and starts Spring Boot with the `dev` profile.
+
+From the project root in PowerShell:
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+# Edit .env and replace the placeholder password.
+docker compose up -d
+.\scripts\run-dev.ps1
+```
+
+If PowerShell blocks the script due to the execution policy, run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\run-dev.ps1
+```
+
+The application connects to `jdbc:postgresql://localhost:5433/raymond_payment_tracker`.
+Actuator exposes only the health endpoint at `/actuator/health`; health details
+are hidden. Spring Security remains enabled, so authenticate as required by the
+active security configuration when querying the endpoint.
+
+To check the database container and its PostgreSQL readiness:
+
+```powershell
+docker compose ps
+docker compose exec postgres pg_isready -U raymond_app -d raymond_payment_tracker
+```
+
+The health endpoint remains protected by Spring Security. In the current
+development setup, Spring Security generates a temporary password at startup.
+Enter that password at the prompt below; it is not placed in command history:
+
+```powershell
+$credential = Get-Credential -UserName user
+$pair = '{0}:{1}' -f $credential.UserName, $credential.GetNetworkCredential().Password
+$basic = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes($pair))
+Invoke-RestMethod -Uri http://localhost:8080/actuator/health -Headers @{ Authorization = "Basic $basic" }
+```
+
+Production requires `SPRING_DATASOURCE_URL`, `POSTGRES_USER` and
+`POSTGRES_PASSWORD` to be supplied by the deployment environment. No development
+database URL or credentials are used as production fallbacks.

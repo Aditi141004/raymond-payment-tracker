@@ -1,0 +1,61 @@
+HELP.md
+target/
+.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### VS Code ###
+.vscode/
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+*.local
+*.secret
+/secrets/
+/local-secrets/
+
+# Confidential workbooks; synthetic test fixtures remain trackable
+*.xls
+*.xlsx
+*.xlsm
+!**/test-fixtures/**
+
+# Temporary processing data
+tmp/
+temp/
+processing/
+
+# Frontend dependencies and generated assets
+node_modules/
+/src/main/resources/static/css/app.css
+/src/main/resources/static/icons/*.svg
+/src/main/resources/static/icons/*.png
+/src/main/resources/static/icons/LICENSE
+npm-debug.log*

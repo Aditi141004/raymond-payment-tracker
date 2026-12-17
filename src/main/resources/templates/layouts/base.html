@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:fragment="layout(content)">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f7fa">
+  <meta name="description" content="Centralized bill and payment tracking workspace.">
+  <title th:text="${pageTitle + ' · Raymond Payments'}">Raymond Payments</title>
+  <link rel="manifest" th:href="@{/manifest.webmanifest}">
+  <link rel="icon" type="image/png" sizes="32x32" th:href="@{/icons/favicon-32.png}">
+  <link rel="apple-touch-icon" sizes="180x180" th:href="@{/icons/apple-touch-icon.png}">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Payment Tracker">
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <script th:src="@{/js/app.js}" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div th:replace="~{fragments/navbar :: desktopNavigation}"></div>
+  <main id="main-content" class="page-shell main-content">
+    <div th:replace="~{fragments/breadcrumbs :: breadcrumbs(${breadcrumbs})}"></div>
+    <th:block th:replace="${content}"></th:block>
+  </main>
+  <div th:replace="~{fragments/navbar :: mobileNavigation}"></div>
+  <div th:replace="~{fragments/toast :: toast}"></div>
+</body>
+</html>

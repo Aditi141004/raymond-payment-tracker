@@ -1,0 +1,124 @@
+name: Continuous Integration
+
+"on":
+  push:
+    branches:
+      - main
+      - 'feature/**'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      TZ: UTC
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Verify Docker is available
+        run: docker info
+
+      - name: Enable the Maven Wrapper
+        run: chmod +x ./mvnw
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build frontend and PWA assets
+        run: npm run build:css
+
+      - name: Verify generated frontend and PWA assets
+        shell: bash
+        run: |
+          assets=(
+            src/main/resources/static/css/app.css
+            src/main/resources/static/js/app.js
+            src/main/resources/static/manifest.webmanifest
+            src/main/resources/static/service-worker.js
+            src/main/resources/static/offline.html
+            src/main/resources/static/icons/icon-192.png
+            src/main/resources/static/icons/icon-512.png
+            src/main/resources/static/icons/icon-maskable-512.png
+            src/main/resources/static/icons/apple-touch-icon.png
+            src/main/resources/static/icons/favicon-32.png
+          )
+          for asset in "${assets[@]}"; do
+            if [[ ! -s "$asset" ]]; then
+              echo "::error::Required frontend or PWA asset is missing or empty: $asset"
+              exit 1
+            fi
+          done
+
+      - name: Run Maven verification
+        run: ./mvnw -B -ntp clean verify
+
+      - name: Verify executable JAR contains frontend and PWA assets
+        shell: bash
+        run: |
+          jar_path=target/payment-tracker-0.0.1-SNAPSHOT.jar
+          test -s "$jar_path"
+          jar tf "$jar_path" > "$RUNNER_TEMP/jar-entries.txt"
+          assets=(
+            BOOT-INF/classes/static/css/app.css
+            BOOT-INF/classes/static/js/app.js
+            BOOT-INF/classes/static/manifest.webmanifest
+            BOOT-INF/classes/static/service-worker.js
+            BOOT-INF/classes/static/offline.html
+            BOOT-INF/classes/static/icons/icon-192.png
+            BOOT-INF/classes/static/icons/icon-512.png
+            BOOT-INF/classes/static/icons/icon-maskable-512.png
+            BOOT-INF/classes/static/icons/apple-touch-icon.png
+            BOOT-INF/classes/static/icons/favicon-32.png
+          )
+          for asset in "${assets[@]}"; do
+            if ! grep -Fxq "$asset" "$RUNNER_TEMP/jar-entries.txt"; then
+              echo "::error::Executable JAR is missing required asset: $asset"
+              exit 1
+            fi
+          done
+
+      - name: Upload executable JAR
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: payment-tracker-executable-jar
+          path: target/payment-tracker-0.0.1-SNAPSHOT.jar
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload Surefire reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: surefire-reports
+          path: target/surefire-reports/
+          if-no-files-found: ignore
+          retention-days: 7

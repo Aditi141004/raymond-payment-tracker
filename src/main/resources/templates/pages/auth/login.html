@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/auth :: layout(~{::loginContent})}">
+<body>
+  <section class="auth-card" th:fragment="loginContent" aria-labelledby="login-title">
+    <div class="auth-brand-row">
+      <a class="brand-lockup" th:href="@{/login}" aria-label="Raymond Payments sign in">
+        <span class="brand-mark" aria-hidden="true">
+          <img class="icon" th:src="@{/icons/receipt-text.svg}" alt="">
+        </span>
+        <span>Raymond <span class="brand-subtitle">Payments</span></span>
+      </a>
+      <span class="auth-security-label">
+        <img class="icon" th:src="@{/icons/shield-check.svg}" alt="" aria-hidden="true">
+        Secure access
+      </span>
+    </div>
+    <p class="eyebrow mt-8">Authorized workspace</p>
+    <h1 id="login-title" class="page-title">Sign in</h1>
+    <p class="page-subtitle">Enter your credentials to continue to the bill and payment workspace.</p>
+
+    <p class="auth-error" th:if="${param.error}" role="alert">
+      Invalid username or password. Please try again.
+    </p>
+    <p class="auth-notice" th:if="${param.logout}" role="status">
+      You have been signed out securely.
+    </p>
+
+    <form class="auth-form" th:action="@{/login}" method="post">
+      <div>
+        <label class="form-label" for="username">Username</label>
+        <div class="auth-input-wrap">
+          <img class="auth-field-icon" th:src="@{/icons/user-round.svg}" alt="" aria-hidden="true">
+          <input class="form-control" id="username" name="username" type="text"
+                 autocomplete="username" autocapitalize="none" spellcheck="false"
+                 aria-required="true" required>
+        </div>
+      </div>
+      <div>
+        <label class="form-label" for="password">Password</label>
+        <div class="input-with-action auth-input-wrap">
+          <img class="auth-field-icon" th:src="@{/icons/lock-keyhole.svg}" alt="" aria-hidden="true">
+          <input class="form-control" id="password" name="password" type="password"
+                 autocomplete="current-password" aria-required="true" required>
+          <button class="input-action" type="button" data-password-toggle
+                  th:attr="data-password-show-icon=@{/icons/eye-off.svg},data-password-hide-icon=@{/icons/eye.svg}"
+                  aria-label="Show password" aria-controls="password" aria-pressed="false">
+            <img class="icon" data-password-icon th:src="@{/icons/eye.svg}" alt="" aria-hidden="true">
+          </button>
+        </div>
+      </div>
+      <button class="btn btn-primary w-full auth-submit" type="submit">Sign in</button>
+    </form>
+    <footer class="auth-footer">
+      <img class="icon" th:src="@{/icons/shield-check.svg}" alt="" aria-hidden="true">
+      <span>Secure access for authorized users only. Your sign-in is protected.</span>
+    </footer>
+  </section>
+</body>
+</html>

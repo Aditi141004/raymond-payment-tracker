@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+  <dialog class="dialog-surface" th:fragment="confirmationDialog(dialogId, title, message)"
+          th:id="${dialogId}"
+          th:attr="aria-labelledby=${dialogId + '-title'},aria-describedby=${dialogId + '-message'}">
+    <form method="dialog" class="flex justify-end">
+      <button class="btn btn-secondary" value="cancel" aria-label="Close dialog">Close</button>
+    </form>
+    <h2 class="section-title" th:id="${dialogId + '-title'}" th:text="${title}">Confirm action</h2>
+    <p class="page-subtitle" th:id="${dialogId + '-message'}" th:text="${message}">Please confirm this action.</p>
+    <form method="dialog" class="mt-5 flex flex-wrap justify-end gap-2">
+      <button class="btn btn-secondary" value="cancel">Cancel</button>
+      <button class="btn btn-danger" value="confirm">Confirm</button>
+    </form>
+  </dialog>
+</body>
+</html>

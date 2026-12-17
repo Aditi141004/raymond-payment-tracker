@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+  <header class="site-header" th:fragment="desktopNavigation">
+    <div class="site-header-inner">
+      <a class="brand-lockup" th:href="@{/dashboard}" aria-label="Raymond Payments dashboard">
+        <span class="brand-mark" aria-hidden="true">
+          <img class="icon" th:src="@{/icons/receipt-text.svg}" alt="">
+        </span>
+        <span>Raymond <span class="brand-subtitle">Payments</span></span>
+      </a>
+      <nav class="desktop-navigation" aria-label="Primary navigation">
+        <ul class="primary-nav-list">
+          <li>
+            <a class="nav-link" th:classappend="${activeNavigation == 'dashboard'} ? ' nav-link-active' : ''"
+               th:href="@{/dashboard}"
+               th:attr="aria-current=${activeNavigation == 'dashboard'} ? 'page' : null">
+              <img class="nav-icon" th:src="@{/icons/layout-dashboard.svg}" alt="" aria-hidden="true">
+              Dashboard
+            </a>
+          </li>
+          <li>
+            <span class="nav-link nav-link-disabled" aria-disabled="true">
+              <img class="nav-icon" th:src="@{/icons/files.svg}" alt="" aria-hidden="true">
+              Bills <span class="availability-label">Coming soon</span>
+            </span>
+          </li>
+          <li>
+            <span class="nav-link nav-link-disabled" aria-disabled="true">
+              <img class="nav-icon" th:src="@{/icons/credit-card.svg}" alt="" aria-hidden="true">
+              Payments <span class="availability-label">Coming soon</span>
+            </span>
+          </li>
+          <li>
+            <span class="nav-link nav-link-disabled" aria-disabled="true">
+              <img class="nav-icon" th:src="@{/icons/cloud-upload.svg}" alt="" aria-hidden="true">
+              Upload <span class="availability-label">Coming soon</span>
+            </span>
+          </li>
+          <li>
+            <details class="nav-more" data-dismiss-on-escape>
+              <summary class="nav-link">
+                <img class="nav-icon" th:src="@{/icons/more-horizontal.svg}" alt="" aria-hidden="true">
+                More
+              </summary>
+              <div class="more-menu" role="group" aria-label="More destinations">
+                <span class="more-menu-item" aria-disabled="true">
+                  <span>Payment history</span><span class="availability-label">Coming soon</span>
+                </span>
+                <span class="more-menu-item" aria-disabled="true">
+                  <span>Notifications</span><span class="availability-label">Coming soon</span>
+                </span>
+                <span class="more-menu-item" aria-disabled="true">
+                  <span>Reports</span><span class="availability-label">Coming soon</span>
+                </span>
+                <span class="more-menu-item" aria-disabled="true">
+                  <span>Settings</span><span class="availability-label">Coming soon</span>
+                </span>
+                <button class="more-menu-item more-menu-action" type="button" data-pwa-install hidden>
+                  Install app
+                </button>
+                <p class="install-guidance" data-pwa-install-guidance hidden>
+                  To install, open your browser menu and choose “Install app” or “Add to Home Screen”.
+                </p>
+              </div>
+            </details>
+          </li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <nav class="mobile-navigation" th:fragment="mobileNavigation" aria-label="Primary navigation">
+    <ul class="mobile-nav-list">
+      <li>
+        <a class="mobile-nav-link" th:classappend="${activeNavigation == 'dashboard'} ? ' nav-link-active' : ''"
+           th:href="@{/dashboard}"
+           th:attr="aria-current=${activeNavigation == 'dashboard'} ? 'page' : null">
+          <img class="nav-icon" th:src="@{/icons/layout-dashboard.svg}" alt="" aria-hidden="true">
+          <span>Dashboard</span>
+        </a>
+      </li>
+      <li>
+        <span class="mobile-nav-link nav-link-disabled" aria-disabled="true">
+          <img class="nav-icon" th:src="@{/icons/files.svg}" alt="" aria-hidden="true">
+          <span>Bills</span>
+          <span class="availability-label">Soon</span>
+        </span>
+      </li>
+      <li>
+        <span class="mobile-nav-link nav-link-disabled" aria-disabled="true">
+          <img class="nav-icon" th:src="@{/icons/credit-card.svg}" alt="" aria-hidden="true">
+          <span>Payments</span>
+          <span class="availability-label">Soon</span>
+        </span>
+      </li>
+      <li>
+        <span class="mobile-nav-link nav-link-disabled" aria-disabled="true">
+          <img class="nav-icon" th:src="@{/icons/cloud-upload.svg}" alt="" aria-hidden="true">
+          <span>Upload</span>
+          <span class="availability-label">Soon</span>
+        </span>
+      </li>
+      <li>
+        <details class="nav-more" data-dismiss-on-escape>
+          <summary class="mobile-nav-link">
+            <img class="nav-icon" th:src="@{/icons/more-horizontal.svg}" alt="" aria-hidden="true">
+            <span>More</span>
+          </summary>
+          <div class="more-menu" role="group" aria-label="More destinations">
+            <span class="more-menu-item" aria-disabled="true">
+              <span>Payment history</span><span class="availability-label">Coming soon</span>
+            </span>
+            <span class="more-menu-item" aria-disabled="true">
+              <span>Notifications</span><span class="availability-label">Coming soon</span>
+            </span>
+            <span class="more-menu-item" aria-disabled="true">
+              <span>Reports</span><span class="availability-label">Coming soon</span>
+            </span>
+            <span class="more-menu-item" aria-disabled="true">
+              <span>Settings</span><span class="availability-label">Coming soon</span>
+            </span>
+            <button class="more-menu-item more-menu-action" type="button" data-pwa-install hidden>
+              Install app
+            </button>
+            <p class="install-guidance" data-pwa-install-guidance hidden>
+              To install, open your browser menu and choose “Install app” or “Add to Home Screen”.
+            </p>
+          </div>
+        </details>
+      </li>
+    </ul>
+  </nav>
+</body>
+</html>
