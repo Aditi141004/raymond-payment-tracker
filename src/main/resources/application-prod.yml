@@ -1,0 +1,8 @@
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL}
+
+logging:
+  level:
+    root: WARN
+    com.raymond.payment_tracker: INFO

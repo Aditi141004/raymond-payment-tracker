@@ -1,0 +1,44 @@
+spring:
+  datasource:
+    username: raymond_test
+    password: raymond_test_password
+    hikari:
+      maximum-pool-size: 2
+      minimum-idle: 0
+      connection-timeout: 10000
+      validation-timeout: 5000
+      connection-init-sql: SET TIME ZONE 'UTC'
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  mail:
+    host: 127.0.0.1
+    port: 2525
+    test-connection: false
+  security:
+    user:
+      name: test-user
+      password: test-only-password
+      roles:
+        - USER
+
+app:
+  time:
+    business-zone: Asia/Kolkata
+    audit-zone: UTC
+  notifications:
+    scheduling:
+      enabled: false
+      time-zone: Asia/Kolkata
+    delivery:
+      enabled: false
+
+management:
+  health:
+    mail:
+      enabled: false
+
+logging:
+  level:
+    root: WARN
+    com.raymond.payment_tracker: INFO

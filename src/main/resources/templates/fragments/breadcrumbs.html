@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+  <nav class="breadcrumb-nav" th:fragment="breadcrumbs(crumbs)" aria-label="Breadcrumb">
+    <ol class="breadcrumb-list">
+      <li th:each="crumb, item : ${crumbs}" class="inline-flex items-center gap-2">
+        <a th:if="${!crumb.current}" class="breadcrumb-link" th:href="${crumb.href}" th:text="${crumb.label}">Home</a>
+        <span th:if="${crumb.current}" class="breadcrumb-current" aria-current="page" th:text="${crumb.label}">Current page</span>
+        <img th:if="${!item.last}" class="nav-icon" th:src="@{/icons/chevron-right.svg}" alt="" aria-hidden="true">
+      </li>
+    </ol>
+  </nav>
+</body>
+</html>

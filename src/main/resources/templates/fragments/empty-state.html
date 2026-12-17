@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+  <section class="empty-state" th:fragment="emptyState(title, message, context)" aria-live="polite">
+    <span class="empty-state-icon" aria-hidden="true">
+      <img class="icon" th:src="@{/icons/receipt-text.svg}" alt="">
+    </span>
+    <h3 class="empty-state-title" th:text="${title}">Nothing to show yet</h3>
+    <p class="empty-state-copy" th:text="${message}">Items will appear here when available.</p>
+    <p class="empty-state-copy" th:text="${context}">No client records are shown in this preview.</p>
+  </section>
+</body>
+</html>

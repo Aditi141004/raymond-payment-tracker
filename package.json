@@ -1,0 +1,14 @@
+{
+  "name": "raymond-payment-tracker-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build:css": "node scripts/build-pwa-assets.mjs && node scripts/build-icons.mjs && npx tailwindcss --input ./src/main/frontend/css/app.css --output ./src/main/resources/static/css/app.css --minify",
+    "watch:css": "node scripts/build-pwa-assets.mjs && node scripts/build-icons.mjs && npx tailwindcss --input ./src/main/frontend/css/app.css --output ./src/main/resources/static/css/app.css --watch=always"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "4.3.5",
+    "lucide-static": "1.94.0",
+    "tailwindcss": "4.3.5"
+  }
+}
