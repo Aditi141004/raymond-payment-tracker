@@ -41,8 +41,8 @@ npm.cmd run watch:css
 Build the CSS before starting Spring Boot so `/css/app.css` and local icons are
 present in the static resources. The protected dashboard is available at
 `http://localhost:8080/dashboard`. Unauthenticated users are directed to the
-custom `/login` page; development authentication continues to use Spring Boot's
-temporary generated account.
+custom `/login` page. No account is created automatically; provision the initial
+database account using the one-time CLI described below.
 
 ## PWA Foundation
 
@@ -86,7 +86,8 @@ Docker removes the container automatically when the test JVM exits.
 Docker Desktop must be running and its engine available. Tests intentionally do
 not skip when Docker is unavailable. They never use `localhost:5433`, production
 database settings, or `.env`; there is no H2 fallback. `application-test.yml`
-provides isolated logging, pool, test authentication and notification settings.
+provides isolated logging, pool, synthetic database authentication and
+notification settings.
 Flyway remains enabled against the isolated PostgreSQL instance; no business
 migrations are needed for the current test suite.
 
@@ -166,8 +167,57 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run-dev.ps1
 
 The application connects to `jdbc:postgresql://localhost:5433/raymond_payment_tracker`.
 Actuator exposes only the health endpoint at `/actuator/health`; health details
-are hidden. Spring Security remains enabled, so authenticate as required by the
-active security configuration when querying the endpoint.
+are hidden. Spring Security remains enabled, and no default account is created.
+
+## Initial User Provisioning
+
+Build the executable JAR, start PostgreSQL, and run the local provisioner from an
+interactive PowerShell console. The script reuses the `.env` loader, activates
+the `dev` and `provision` profiles, and passes no password through command-line
+arguments:
+
+```powershell
+.\mvnw.cmd -DskipTests package
+docker compose up -d
+.\scripts\provision-user.ps1
+```
+
+The CLI hides password input, requires a confirmation, and refuses to create an
+account if any user already exists. Provisioning is performed in a short,
+locked database transaction after all interactive input and password hashing
+are complete. The process closes and exits when provisioning finishes. Run
+`.\scripts\run-dev.ps1` afterward to start the application.
+
+For production, provide `SPRING_DATASOURCE_URL`, `POSTGRES_USER` and
+`POSTGRES_PASSWORD` through the deployment environment, then run the packaged
+JAR from an interactive secure terminal with the production and provisioning
+profiles:
+
+```bash
+java -Duser.timezone=UTC -jar target/payment-tracker-0.0.1-SNAPSHOT.jar --spring.profiles.active=prod,provision
+```
+
+The provisioning profile runs without a web server, keeps Flyway enabled, and
+disables notifications and external delivery. It is not enabled in normal
+application mode. The production database configuration requires its explicit
+URL and credentials; there are no fallback credentials.
+
+## Session and Authentication Deployment
+
+Sessions expire after 30 minutes and use cookie-only tracking with HttpOnly and
+SameSite=Lax cookies. Secure cookies are enabled by the `prod` profile; the
+`dev` and `test` profiles allow localhost HTTP.
+
+Authentication rate limits are held in process memory, so they apply per
+application instance and reset when that instance restarts. Multiple production
+instances do not share counters; use a shared rate-limit store or an equivalent
+edge-level limit if aggregate limits are required.
+
+The application uses the servlet request's remote address and ignores forwarded
+IP headers. Behind a reverse proxy, requests may therefore share the proxy's
+address and rate limits may apply collectively. Configure trusted proxy
+handling only at a controlled proxy boundary; never accept arbitrary
+client-supplied forwarding headers.
 
 To check the database container and its PostgreSQL readiness:
 
@@ -176,12 +226,12 @@ docker compose ps
 docker compose exec postgres pg_isready -U raymond_app -d raymond_payment_tracker
 ```
 
-The health endpoint remains protected by Spring Security. In the current
-development setup, Spring Security generates a temporary password at startup.
-Enter that password at the prompt below; it is not placed in command history:
+The health endpoint remains protected by Spring Security. Use the username and
+password created by the provisioner; enter them interactively rather than
+placing the password in command history:
 
 ```powershell
-$credential = Get-Credential -UserName user
+$credential = Get-Credential
 $pair = '{0}:{1}' -f $credential.UserName, $credential.GetNetworkCredential().Password
 $basic = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes($pair))
 Invoke-RestMethod -Uri http://localhost:8080/actuator/health -Headers @{ Authorization = "Basic $basic" }
