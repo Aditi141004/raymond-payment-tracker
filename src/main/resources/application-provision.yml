@@ -1,0 +1,14 @@
+spring:
+  main:
+    web-application-type: none
+  flyway:
+    enabled: true
+  mail:
+    test-connection: false
+
+app:
+  notifications:
+    scheduling:
+      enabled: false
+    delivery:
+      enabled: false

@@ -291,6 +291,12 @@
     text-align: left;
   }
 
+  .more-menu-action-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+  }
+
   .more-menu-action:hover {
     background: var(--color-brand-soft);
   }

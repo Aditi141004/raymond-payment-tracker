@@ -15,12 +15,12 @@ spring:
     host: 127.0.0.1
     port: 2525
     test-connection: false
-  security:
-    user:
-      name: test-user
-      password: test-only-password
-      roles:
-        - USER
+
+server:
+  servlet:
+    session:
+      cookie:
+        secure: false
 
 app:
   time:

@@ -25,6 +25,7 @@ const iconNames = [
   "user-round",
   "lock-keyhole",
   "shield-check",
+  "log-out",
 ];
 
 const packageIcons = new URL("../node_modules/lucide-static/icons/", import.meta.url);

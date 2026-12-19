@@ -43,7 +43,7 @@
                 <img class="nav-icon" th:src="@{/icons/more-horizontal.svg}" alt="" aria-hidden="true">
                 More
               </summary>
-              <div class="more-menu" role="group" aria-label="More destinations">
+              <div class="more-menu" role="group" aria-label="More options">
                 <span class="more-menu-item" aria-disabled="true">
                   <span>Payment history</span><span class="availability-label">Coming soon</span>
                 </span>
@@ -62,6 +62,14 @@
                 <p class="install-guidance" data-pwa-install-guidance hidden>
                   To install, open your browser menu and choose “Install app” or “Add to Home Screen”.
                 </p>
+                <form id="logout-form" th:action="@{/logout}" method="post">
+                  <button class="more-menu-item more-menu-action" type="submit">
+                    <span class="more-menu-action-label">
+                      <img class="nav-icon" th:src="@{/icons/log-out.svg}" alt="" aria-hidden="true">
+                      Sign out
+                    </span>
+                  </button>
+                </form>
               </div>
             </details>
           </li>
@@ -107,7 +115,7 @@
             <img class="nav-icon" th:src="@{/icons/more-horizontal.svg}" alt="" aria-hidden="true">
             <span>More</span>
           </summary>
-          <div class="more-menu" role="group" aria-label="More destinations">
+          <div class="more-menu" role="group" aria-label="More options">
             <span class="more-menu-item" aria-disabled="true">
               <span>Payment history</span><span class="availability-label">Coming soon</span>
             </span>
@@ -126,6 +134,12 @@
             <p class="install-guidance" data-pwa-install-guidance hidden>
               To install, open your browser menu and choose “Install app” or “Add to Home Screen”.
             </p>
+            <button class="more-menu-item more-menu-action" type="submit" form="logout-form">
+              <span class="more-menu-action-label">
+                <img class="nav-icon" th:src="@{/icons/log-out.svg}" alt="" aria-hidden="true">
+                Sign out
+              </span>
+            </button>
           </div>
         </details>
       </li>

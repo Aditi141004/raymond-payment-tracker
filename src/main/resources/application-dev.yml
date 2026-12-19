@@ -2,6 +2,12 @@ spring:
   datasource:
     url: jdbc:postgresql://localhost:5433/raymond_payment_tracker
 
+server:
+  servlet:
+    session:
+      cookie:
+        secure: false
+
 logging:
   level:
     com.raymond.payment_tracker: DEBUG

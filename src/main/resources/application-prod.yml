@@ -2,6 +2,12 @@ spring:
   datasource:
     url: ${SPRING_DATASOURCE_URL}
 
+server:
+  servlet:
+    session:
+      cookie:
+        secure: true
+
 logging:
   level:
     root: WARN
