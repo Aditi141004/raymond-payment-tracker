@@ -21,8 +21,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
-import org.springframework.security.web.util.matcher.RequestMatcher;
-import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 
 public final class ApiRequestBoundaryFilter extends OncePerRequestFilter {
 
@@ -45,6 +43,10 @@ public final class ApiRequestBoundaryFilter extends OncePerRequestFilter {
 			filterChain.doFilter(request, response);
 			return;
 		}
+		if (isMultipart(request)) {
+			filterChain.doFilter(request, response);
+			return;
+		}
 
 		long contentLength = request.getContentLengthLong();
 		if (contentLength > MAX_BODY_BYTES) {
@@ -58,6 +60,16 @@ public final class ApiRequestBoundaryFilter extends OncePerRequestFilter {
 			return;
 		}
 		filterChain.doFilter(new CachedBodyRequest(request, body), response);
+	}
+
+	private static boolean isMultipart(HttpServletRequest request) {
+		String contentType = request.getContentType();
+		if (contentType == null) {
+			return false;
+		}
+		int parameterStart = contentType.indexOf(';');
+		String mediaType = parameterStart < 0 ? contentType : contentType.substring(0, parameterStart);
+		return "multipart/form-data".equalsIgnoreCase(mediaType.trim());
 	}
 
 	private static byte[] readLimitedBody(HttpServletRequest request) throws IOException {

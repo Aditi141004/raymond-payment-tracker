@@ -34,10 +34,12 @@
             </span>
           </li>
           <li>
-            <span class="nav-link nav-link-disabled" aria-disabled="true">
+            <a class="nav-link" th:classappend="${activeNavigation == 'imports'} ? ' nav-link-active' : ''"
+               th:href="@{/imports}"
+               th:attr="aria-current=${activeNavigation == 'imports'} ? 'page' : null">
               <img class="nav-icon" th:src="@{/icons/cloud-upload.svg}" alt="" aria-hidden="true">
-              Upload <span class="availability-label">Coming soon</span>
-            </span>
+              Imports
+            </a>
           </li>
           <li>
             <details class="nav-more" data-dismiss-on-escape>
@@ -106,11 +108,12 @@
         </span>
       </li>
       <li>
-        <span class="mobile-nav-link nav-link-disabled" aria-disabled="true">
+        <a class="mobile-nav-link" th:classappend="${activeNavigation == 'imports'} ? ' nav-link-active' : ''"
+           th:href="@{/imports}"
+           th:attr="aria-current=${activeNavigation == 'imports'} ? 'page' : null">
           <img class="nav-icon" th:src="@{/icons/cloud-upload.svg}" alt="" aria-hidden="true">
-          <span>Upload</span>
-          <span class="availability-label">Soon</span>
-        </span>
+          <span>Imports</span>
+        </a>
       </li>
       <li>
         <details class="nav-more" data-dismiss-on-escape>

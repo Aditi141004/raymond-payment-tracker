@@ -17,6 +17,11 @@ spring:
     locations: classpath:db/migration
   jackson:
     time-zone: UTC
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
+      file-size-threshold: 0B
 
 server:
   forward-headers-strategy: none
@@ -30,6 +35,24 @@ server:
         secure: false
 
 app:
+  excel-import:
+    max-file-size-bytes: 10485760
+    max-expanded-entry-size-bytes: 52428800
+    max-expanded-workbook-size-bytes: 104857600
+    max-archive-entries: 200
+    max-worksheets: 20
+    max-rows-per-worksheet: 10000
+    max-columns-per-worksheet: 100
+    max-cells-per-workbook: 250000
+    max-preview-page-size: 100
+    header-scan-rows: 20
+    max-cell-text-length: 500
+    minimum-inflate-ratio: 0.01
+    header-aliases:
+      bill-doc: ["bill doc", "bill document", "bill number", "bill no", "document number", "doc no"]
+      doc-date: ["document date", "doc date", "bill date", "invoice date"]
+      due-date: ["due date", "payment due date"]
+      bill-amount: ["bill amount", "amount", "invoice amount", "total amount"]
   time:
     business-zone: Asia/Kolkata
     audit-zone: UTC

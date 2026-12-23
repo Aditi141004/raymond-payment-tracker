@@ -1,5 +1,7 @@
 package com.raymond.payment_tracker.database;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -49,9 +51,9 @@ class DatabaseSchemaIntegrationTests {
 	}
 
 	@Test
-	void appliesAllSixSchemaMigrations() {
-		assertEquals("6", flyway.info().current().getVersion().getVersion());
-		assertEquals(6, flyway.info().applied().length);
+	void appliesAllSevenSchemaMigrations() {
+		assertEquals("7", flyway.info().current().getVersion().getVersion());
+		assertEquals(7, flyway.info().applied().length);
 		assertEquals("users",
 				jdbcTemplate.queryForObject("SELECT to_regclass('public.users')::text", String.class));
 		assertEquals("bill_audit_events",
@@ -191,11 +193,24 @@ class DatabaseSchemaIntegrationTests {
 	}
 
 	private long insertRow(long importId, int rowNumber, String sourceBillDoc, Long billId, String status) {
+		boolean requiresStagedData = List.of("STAGED", "INSERTED", "UNCHANGED", "CONFLICT").contains(status);
+		String billDoc = requiresStagedData && sourceBillDoc == null
+				? uniqueValue("import-row-bill")
+				: sourceBillDoc;
 		return jdbcTemplate.queryForObject(
 				"INSERT INTO excel_import_rows "
-						+ "(import_id, row_number, source_bill_doc, bill_id, processing_status) "
-						+ "VALUES (?, ?, ?, ?, ?) RETURNING id",
-				Long.class, importId, rowNumber, sourceBillDoc, billId, status);
+						+ "(import_id, row_number, source_bill_doc, bill_id, processing_status, "
+						+ "source_doc_date, source_due_date, source_bill_amount) "
+						+ "VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
+				Long.class,
+				importId,
+				rowNumber,
+				billDoc,
+				billId,
+				status,
+				requiresStagedData ? LocalDate.of(2026, 1, 1) : null,
+				requiresStagedData ? LocalDate.of(2026, 1, 31) : null,
+				requiresStagedData ? new BigDecimal("10.00") : null);
 	}
 
 	private String uniqueValue(String prefix) {

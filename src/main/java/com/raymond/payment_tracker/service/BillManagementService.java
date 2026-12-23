@@ -102,6 +102,10 @@ public class BillManagementService {
 		return get(bill.id());
 	}
 
+	public void validateForImport(BillCreateRequest request) {
+		validateRequest(request);
+	}
+
 	@Transactional
 	public BillResponse update(long id, BillUpdateRequest request, Authentication authentication) {
 		validateRequest(request);

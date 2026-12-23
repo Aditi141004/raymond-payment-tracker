@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/base :: layout(~{::importsContent})}">
+<body>
+  <th:block th:fragment="importsContent">
+    <section id="imports-page" th:data-max-preview-page-size="${maxPreviewPageSize}"
+             aria-labelledby="imports-page-title">
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">Spreadsheet ingestion</p>
+          <h1 id="imports-page-title" class="page-title">Excel imports</h1>
+          <p class="page-subtitle">Review and stage .xlsx bill rows before confirming changes.</p>
+        </div>
+      </div>
+
+      <section class="section-block bill-panel" aria-labelledby="upload-title">
+        <h2 id="upload-title" class="section-title">Stage a workbook</h2>
+        <p class="section-hint">Only the selected bill fields are staged. The uploaded workbook is not retained.</p>
+        <form id="import-upload-form" class="filter-toolbar">
+          <label>
+            <span class="filter-label">Department code</span>
+            <input id="import-department" class="filter-control" name="departmentCode"
+                   maxlength="100" required autocomplete="off">
+          </label>
+          <label>
+            <span class="filter-label">Excel workbook (.xlsx)</span>
+            <input id="import-file" class="filter-control" name="file" type="file"
+                   accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
+          </label>
+          <button id="inspect-workbook" class="btn btn-secondary" type="button">Inspect workbook</button>
+        </form>
+
+        <div id="import-inspection" hidden>
+          <div class="filter-toolbar">
+            <label>
+              <span class="filter-label">Worksheet</span>
+              <select id="import-worksheet" class="filter-control"></select>
+            </label>
+            <label>
+              <span class="filter-label">Header row</span>
+              <select id="import-header-row" class="filter-control"></select>
+            </label>
+            <label>
+              <span class="filter-label">Bill Doc column</span>
+              <select id="import-bill-doc-column" class="filter-control"></select>
+            </label>
+            <label>
+              <span class="filter-label">Document date column</span>
+              <select id="import-doc-date-column" class="filter-control"></select>
+            </label>
+            <label>
+              <span class="filter-label">Due date column</span>
+              <select id="import-due-date-column" class="filter-control"></select>
+            </label>
+            <label>
+              <span class="filter-label">Bill amount column</span>
+              <select id="import-amount-column" class="filter-control"></select>
+            </label>
+          </div>
+          <button id="stage-workbook" class="btn btn-primary" type="button" disabled>Stage for review</button>
+        </div>
+      </section>
+
+      <p id="import-message" class="bill-message" role="status" aria-live="polite" hidden></p>
+      <div id="import-error" class="bill-message bill-message-error" role="alert" hidden></div>
+
+      <section class="section-block" aria-labelledby="history-title">
+        <div class="page-heading">
+          <div>
+            <h2 id="history-title" class="section-title">Import history</h2>
+            <p class="section-hint">Select an import to review its row outcomes.</p>
+          </div>
+          <div class="bill-pagination-actions">
+            <button id="history-previous" class="btn btn-secondary" type="button" disabled>Previous</button>
+            <button id="history-next" class="btn btn-secondary" type="button" disabled>Next</button>
+          </div>
+        </div>
+        <div id="import-history" class="bill-panel" aria-live="polite"></div>
+      </section>
+
+      <section id="import-detail-section" class="section-block" aria-labelledby="import-detail-title" hidden>
+        <div class="page-heading">
+          <div>
+            <h2 id="import-detail-title" class="section-title">Import preview</h2>
+            <p id="import-detail-summary" class="section-hint"></p>
+          </div>
+          <div class="bill-pagination-actions">
+            <label id="import-acknowledgement-label" hidden>
+              <input id="import-acknowledgement" type="checkbox">
+              I acknowledge the duplicate, invalid, or conflicting rows.
+            </label>
+            <button id="confirm-import" class="btn btn-primary" type="button" hidden>Confirm import</button>
+            <button id="cancel-import" class="btn btn-secondary" type="button" hidden>Cancel import</button>
+          </div>
+        </div>
+        <div id="import-row-results" class="table-scroll bill-panel" role="region"
+             aria-label="Imported workbook row preview" tabindex="0">
+          <table class="data-table">
+            <caption class="sr-only">Staged bill values and processing outcomes</caption>
+            <thead>
+              <tr>
+                <th scope="col">Sheet row</th>
+                <th scope="col">Bill Doc</th>
+                <th scope="col">Document date</th>
+                <th scope="col">Due date</th>
+                <th scope="col" class="numeric">Bill amount</th>
+                <th scope="col">Outcome</th>
+                <th scope="col">Message</th>
+              </tr>
+            </thead>
+            <tbody id="import-row-entries"></tbody>
+          </table>
+        </div>
+        <nav class="bill-pagination" aria-label="Import preview pages">
+          <p id="import-page-summary" class="section-hint" aria-live="polite"></p>
+          <div class="bill-pagination-actions">
+            <button id="import-rows-previous" class="btn btn-secondary" type="button">Previous</button>
+            <button id="import-rows-next" class="btn btn-secondary" type="button">Next</button>
+          </div>
+        </nav>
+      </section>
+    </section>
+    <script th:src="@{/js/imports.js}" defer></script>
+  </th:block>
+</body>
+</html>
