@@ -4,9 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -23,12 +26,36 @@ class DatabaseSchemaIntegrationTests {
 	@Autowired
 	private Flyway flyway;
 
+	private final List<Long> createdUserIds = new ArrayList<>();
+	private final List<Long> createdBillIds = new ArrayList<>();
+	private final List<Long> createdImportIds = new ArrayList<>();
+
+	@AfterEach
+	void cleanSyntheticRows() {
+		for (Long importId : createdImportIds) {
+			jdbcTemplate.update("DELETE FROM excel_import_rows WHERE import_id = ?", importId);
+			jdbcTemplate.update("DELETE FROM excel_imports WHERE id = ?", importId);
+		}
+		for (Long billId : createdBillIds) {
+			jdbcTemplate.update("DELETE FROM payments WHERE bill_id = ?", billId);
+			jdbcTemplate.update("DELETE FROM bills WHERE id = ?", billId);
+		}
+		for (Long userId : createdUserIds) {
+			jdbcTemplate.update("DELETE FROM users WHERE id = ?", userId);
+		}
+		createdImportIds.clear();
+		createdBillIds.clear();
+		createdUserIds.clear();
+	}
+
 	@Test
-	void appliesAllFiveSchemaMigrations() {
-		assertEquals("5", flyway.info().current().getVersion().getVersion());
-		assertEquals(5, flyway.info().applied().length);
+	void appliesAllSixSchemaMigrations() {
+		assertEquals("6", flyway.info().current().getVersion().getVersion());
+		assertEquals(6, flyway.info().applied().length);
 		assertEquals("users",
 				jdbcTemplate.queryForObject("SELECT to_regclass('public.users')::text", String.class));
+		assertEquals("bill_audit_events",
+				jdbcTemplate.queryForObject("SELECT to_regclass('public.bill_audit_events')::text", String.class));
 	}
 
 	@Test
@@ -57,6 +84,7 @@ class DatabaseSchemaIntegrationTests {
 						+ "(department_code, original_filename, file_hash, total_rows, uploaded_by) "
 						+ "VALUES ('0007', 'sample.xlsx', ?, 0, ?) RETURNING id",
 				Long.class, "b".repeat(64), userId);
+		createdImportIds.add(importId);
 		assertEquals("0007", jdbcTemplate.queryForObject(
 				"SELECT department_code FROM excel_imports WHERE id = ?", String.class, importId));
 	}
@@ -125,16 +153,20 @@ class DatabaseSchemaIntegrationTests {
 	}
 
 	private long insertUser(String username) {
-		return jdbcTemplate.queryForObject(
+		long userId = jdbcTemplate.queryForObject(
 				"INSERT INTO users (username, password_hash) VALUES (?, 'test-hash') RETURNING id",
 				Long.class, username);
+		createdUserIds.add(userId);
+		return userId;
 	}
 
 	private long insertBill(String billDoc, String departmentCode) {
-		return jdbcTemplate.queryForObject(
+		long billId = jdbcTemplate.queryForObject(
 				"INSERT INTO bills (bill_doc, department_code, doc_date, due_date, bill_amount) "
 						+ "VALUES (?, ?, DATE '2026-01-01', DATE '2026-01-31', 10.00) RETURNING id",
 				Long.class, billDoc, departmentCode);
+		createdBillIds.add(billId);
+		return billId;
 	}
 
 	private long insertPayment(long billId, long recordedBy) {
@@ -149,11 +181,13 @@ class DatabaseSchemaIntegrationTests {
 	}
 
 	private long insertImport(long uploadedBy, String status) {
-		return jdbcTemplate.queryForObject(
+		long importId = jdbcTemplate.queryForObject(
 				"INSERT INTO excel_imports "
 						+ "(department_code, original_filename, file_hash, status, total_rows, uploaded_by) "
 						+ "VALUES (?, 'sample.xlsx', ?, ?, 0, ?) RETURNING id",
 				Long.class, uniqueValue("department"), "a".repeat(64), status, uploadedBy);
+		createdImportIds.add(importId);
+		return importId;
 	}
 
 	private long insertRow(long importId, int rowNumber, String sourceBillDoc, Long billId, String status) {

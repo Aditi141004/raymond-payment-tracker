@@ -88,8 +88,8 @@ not skip when Docker is unavailable. They never use `localhost:5433`, production
 database settings, or `.env`; there is no H2 fallback. `application-test.yml`
 provides isolated logging, pool, synthetic database authentication and
 notification settings.
-Flyway remains enabled against the isolated PostgreSQL instance; no business
-migrations are needed for the current test suite.
+Flyway remains enabled and applies the same versioned schema to the isolated
+PostgreSQL instance.
 
 From a clean checkout, build generated frontend assets before Maven verification.
 These commands use the existing Testcontainers configuration and do not require
@@ -218,6 +218,24 @@ IP headers. Behind a reverse proxy, requests may therefore share the proxy's
 address and rate limits may apply collectively. Configure trusted proxy
 handling only at a controlled proxy boundary; never accept arbitrary
 client-supplied forwarding headers.
+
+## Bill Management Security Boundary
+
+Bill APIs and service operations require `ROLE_USER`. This single-account MVP
+intentionally permits that account to access bills across departments; a
+department code supplied as a filter is not an authorization boundary. If
+department-level access is introduced, enforce ownership in every service
+operation and add PostgreSQL-native row-level security with restrictive
+policies and production database roles that cannot bypass those policies.
+Do not treat UI filters or client-supplied department codes as access control.
+The default security fallback for other routes requires authentication but not
+`ROLE_USER`; every future `/api/**` route must receive an explicit role rule
+and service-level authorization rather than relying on that fallback.
+
+Future payment writers must lock the parent bill row with
+`SELECT ... FOR UPDATE`, reject archived bills, and validate the payment
+aggregate in the same transaction. Bill amount reductions and archival use
+this shared lock protocol to prevent races with payment recording.
 
 To check the database container and its PostgreSQL readiness:
 

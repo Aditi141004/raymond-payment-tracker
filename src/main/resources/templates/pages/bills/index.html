@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/base :: layout(~{::billsContent})}">
+<body>
+  <th:block th:fragment="billsContent">
+    <section class="bill-management" aria-labelledby="bills-page-title">
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">Financial records</p>
+          <h1 id="bills-page-title" class="page-title">Bills</h1>
+          <p class="page-subtitle">Search, review and manage bill records across departments.</p>
+        </div>
+        <button id="create-bill" class="btn btn-primary" type="button">Create bill</button>
+      </div>
+
+      <details class="icd-legend">
+        <summary>ICD status scale</summary>
+        <p class="section-hint">ICD = Current business date in Asia/Kolkata - due date. Settled bills do not display ICD.</p>
+        <span class="status-badge icd-status--le-minus-15">ICD ≤ -15: Green</span>
+        <span class="status-badge icd-status--minus-14-to-minus-8">ICD -14 to -8: Yellow-green</span>
+        <span class="status-badge icd-status--minus-7-to-minus-4">ICD -7 to -4: Amber</span>
+        <span class="status-badge icd-status--minus-3-to-minus-1">ICD -3 to -1: Orange</span>
+        <span class="status-badge icd-status--zero">ICD 0: Red</span>
+        <span class="status-badge icd-status--one-plus">ICD ≥ 1: Dark red</span>
+        <span class="status-badge icd-status--fully-paid">Settled: Neutral</span>
+      </details>
+
+      <details id="bill-filter-disclosure" class="bill-filter-disclosure" open>
+        <summary class="bill-filter-summary">
+          <span>
+            <img class="nav-icon" th:src="@{/icons/sliders-horizontal.svg}" alt="" aria-hidden="true">
+            Filters and sorting
+          </span>
+          <span class="bill-filter-summary-hint">Search and refine bill results</span>
+        </summary>
+        <form id="bill-filters" class="filter-toolbar" role="search" aria-label="Filter bills">
+          <label class="filter-search-wrap">
+            <span class="filter-label">Search</span>
+            <span class="filter-search-control">
+              <img class="icon" th:src="@{/icons/search.svg}" alt="" aria-hidden="true">
+              <input id="bill-search" class="filter-control" name="search" type="search"
+                     maxlength="100" placeholder="Bill document, department or remarks">
+            </span>
+          </label>
+          <label>
+            <span class="filter-label">Department</span>
+            <select id="department-filter" class="filter-control" name="departmentCode">
+              <option value="">All departments</option>
+            </select>
+          </label>
+          <label>
+            <span class="filter-label">Payment status</span>
+            <select id="payment-status-filter" class="filter-control" name="paymentStatus">
+              <option value="">All payment statuses</option>
+              <option value="UNPAID">Unpaid</option>
+              <option value="PARTIALLY_PAID">Partially paid</option>
+              <option value="PAID">Paid</option>
+            </select>
+          </label>
+          <label>
+            <span class="filter-label">Due status</span>
+            <select id="due-status-filter" class="filter-control" name="dueStatus">
+              <option value="">All due statuses</option>
+              <option value="UPCOMING">Upcoming</option>
+              <option value="DUE_TODAY">Due today</option>
+              <option value="OVERDUE">Overdue</option>
+              <option value="SETTLED">Settled</option>
+            </select>
+          </label>
+          <label>
+            <span class="filter-label">Sort by</span>
+            <select id="bill-sort" class="filter-control" name="sortColumn">
+              <option value="createdAt">Recently added</option>
+              <option value="billDoc">Bill document</option>
+              <option value="departmentCode">Department</option>
+              <option value="dueDate">Due date</option>
+              <option value="billAmount">Bill amount</option>
+              <option value="outstandingAmount">Outstanding amount</option>
+              <option value="paymentStatus">Payment status</option>
+              <option value="dueStatus">Due status</option>
+              <option value="icd">ICD</option>
+            </select>
+          </label>
+          <label class="bill-archived-filter">
+            <input id="include-archived" type="checkbox" name="includeArchived">
+            <span>Include archived</span>
+          </label>
+          <button id="sort-direction" class="btn btn-secondary bill-sort-direction" type="button"
+                  aria-label="Sort descending" aria-pressed="true" title="Toggle sort direction">
+            <img class="nav-icon" th:src="@{/icons/arrow-down-up.svg}" alt="" aria-hidden="true">
+            <span>Newest first</span>
+          </button>
+        </form>
+      </details>
+
+      <div class="bill-action-legend" role="group" aria-label="Bill row actions">
+        <span><img class="icon" th:src="@{/icons/eye.svg}" alt="" aria-hidden="true"> Details</span>
+        <span><img class="icon" th:src="@{/icons/pencil.svg}" alt="" aria-hidden="true"> Edit</span>
+        <span><img class="icon" th:src="@{/icons/archive.svg}" alt="" aria-hidden="true"> Archive</span>
+        <span><img class="icon" th:src="@{/icons/archive-restore.svg}" alt="" aria-hidden="true"> Restore</span>
+      </div>
+
+      <div id="bill-error" class="bill-message bill-message-error" role="alert" hidden></div>
+      <div id="bill-loading" class="bill-message" role="status" aria-live="polite" hidden>
+        <span class="loading-indicator" aria-hidden="true"></span>
+        Loading bills…
+      </div>
+      <div id="bill-empty" class="empty-state" aria-live="polite" hidden>
+        <span class="empty-state-icon" aria-hidden="true">
+          <img class="icon" th:src="@{/icons/files.svg}" alt="">
+        </span>
+        <h2 class="empty-state-title">No bills found</h2>
+        <p class="empty-state-copy">Try changing the search or filters, or create a bill.</p>
+        <button class="btn btn-primary" type="button" data-empty-create>Create bill</button>
+      </div>
+
+      <div id="bill-results" class="bill-panel section-block">
+        <div id="bill-table-region" class="table-scroll bill-table-region" role="region"
+             aria-label="Bill results" tabindex="0" aria-busy="false">
+          <table class="data-table">
+            <caption class="sr-only">Bills with amount paid, outstanding balance, payment and due statuses, and ICD</caption>
+            <thead>
+              <tr>
+                <th scope="col">Bill Doc</th>
+                <th scope="col">Department</th>
+                <th scope="col">Document date</th>
+                <th scope="col">Due date</th>
+                <th scope="col" class="numeric">Bill amount</th>
+                <th scope="col" class="numeric">Amount paid</th>
+                <th scope="col" class="numeric">Outstanding</th>
+                <th scope="col">Payment status</th>
+                <th scope="col">Due status</th>
+                <th scope="col">ICD</th>
+                <th scope="col"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody id="bill-rows"></tbody>
+          </table>
+        </div>
+        <div id="bill-cards" class="bill-cards" role="list" aria-label="Bill results"></div>
+      </div>
+      <nav id="bill-pagination" class="bill-pagination" aria-label="Bill pages">
+        <p id="bill-page-summary" class="section-hint" aria-live="polite"></p>
+        <div class="bill-pagination-actions">
+          <button id="previous-page" class="btn btn-secondary" type="button">Previous</button>
+          <button id="next-page" class="btn btn-secondary" type="button">Next</button>
+        </div>
+      </nav>
+    </section>
+
+    <dialog id="bill-form-dialog" class="bill-dialog" aria-labelledby="bill-form-title"
+            aria-describedby="bill-form-description">
+      <form id="bill-form" class="bill-dialog-form" method="dialog">
+        <header class="bill-dialog-header">
+          <div>
+            <p class="eyebrow">Bill record</p>
+            <h2 id="bill-form-title" class="section-title">Create bill</h2>
+            <p id="bill-form-description" class="section-hint">Enter the bill details. Bill Doc cannot be changed after creation.</p>
+          </div>
+          <button class="bill-dialog-close" type="button" data-close-dialog aria-label="Close bill form">×</button>
+        </header>
+        <div id="bill-form-error" class="bill-message bill-message-error" role="alert" hidden></div>
+        <div class="bill-dialog-body">
+          <fieldset class="bill-fieldset">
+            <legend>Identification</legend>
+            <label>
+              <span class="form-label">Bill Doc</span>
+              <input id="bill-doc" class="form-control" name="billDoc" maxlength="500" required>
+            </label>
+            <label>
+              <span class="form-label">Department code</span>
+              <input id="bill-department" class="form-control" name="departmentCode" maxlength="100" required>
+            </label>
+          </fieldset>
+          <fieldset class="bill-fieldset">
+            <legend>Dates and amount</legend>
+            <div class="bill-date-fields">
+              <label>
+                <span class="form-label">Document date</span>
+                <input id="bill-doc-date" class="form-control" name="docDate" type="date" required>
+              </label>
+              <label>
+                <span class="form-label">Due date</span>
+                <input id="bill-due-date" class="form-control" name="dueDate" type="date" required>
+              </label>
+            </div>
+            <label>
+              <span class="form-label">Bill amount (INR)</span>
+              <input id="bill-amount" class="form-control" name="billAmount" type="number"
+                     min="0.01" max="99999999999999999.99" step="0.01" inputmode="decimal" required>
+            </label>
+          </fieldset>
+          <fieldset class="bill-fieldset">
+            <legend>Additional information</legend>
+            <label>
+              <span class="form-label">Remarks <span class="section-hint">(optional)</span></span>
+              <textarea id="bill-remarks" class="form-control bill-remarks" name="remarks" maxlength="5000"></textarea>
+            </label>
+          </fieldset>
+        </div>
+        <footer class="bill-dialog-footer">
+          <button class="btn btn-secondary" type="button" data-close-dialog>Cancel</button>
+          <button id="save-bill" class="btn btn-primary" type="submit">Save bill</button>
+        </footer>
+      </form>
+    </dialog>
+
+    <dialog id="bill-details-dialog" class="bill-dialog bill-details-dialog"
+            aria-labelledby="bill-details-title" aria-describedby="bill-details-caption">
+      <div class="bill-dialog-form">
+        <header class="bill-dialog-header">
+          <div>
+            <p class="eyebrow">Record overview</p>
+            <h2 id="bill-details-title" class="section-title">Bill details</h2>
+            <p id="bill-details-caption" class="section-hint">Review the saved bill and its current financial status.</p>
+          </div>
+          <button class="bill-dialog-close" type="button" data-close-dialog aria-label="Close bill details">×</button>
+        </header>
+        <div class="bill-dialog-body">
+          <dl id="bill-details" class="bill-details-grid"></dl>
+        </div>
+        <footer id="bill-details-actions" class="bill-dialog-footer"></footer>
+      </div>
+    </dialog>
+
+    <script th:src="@{/js/bills.js}" defer></script>
+  </th:block>
+</body>
+</html>

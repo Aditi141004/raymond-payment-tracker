@@ -6,6 +6,10 @@ Single-client financial application handling confidential data.
 
 ## Technology Stack
 - Java 21, Spring Boot 4.2.0, Maven Wrapper
+- Spring Boot 4.2 uses Jackson 3: use `tools.jackson.core` and
+  `tools.jackson.databind` APIs (including `JacksonException`), while
+  Jackson annotations remain under `com.fasterxml.jackson.annotation`.
+  Use Boot's auto-configured Jackson 3 `ObjectMapper`; do not add Jackson 2.
 - PostgreSQL 17, Spring JDBC, Flyway, HikariCP
 - Spring Security, Thymeleaf
 - Tailwind CSS v4, vanilla JavaScript, local Lucide icons
@@ -66,3 +70,27 @@ Single-client financial application handling confidential data.
 - Do not cache confidential financial data offline.
 - Measure performance before introducing additional complexity.
 - Do not introduce caching infrastructure without a demonstrated need.
+
+## Mandatory Security Requirements
+
+- Treat all external input as untrusted.
+- Require authentication and explicit authorization
+  for business endpoints and service operations.
+- Enforce object-level and field-level access control.
+- Never rely on frontend restrictions for security.
+- Preserve CSRF, session protection and rate limits.
+- Use parameterized SQL and allowlisted sorting.
+- Bound request sizes, pagination and query workloads.
+- Use explicit request and response DTOs.
+- Protect financial integrity using database constraints,
+  transactions and concurrency control.
+- Do not permanently delete financial records.
+- Record business mutations through a transactional
+  audit trail once implemented.
+- Never expose credentials, tokens, sensitive records,
+  SQL errors or stack traces.
+- Never cache confidential data in the PWA.
+- Use least-privilege database access.
+- Add negative security tests for every new endpoint.
+- Do not weaken security controls to make tests pass.
+- Clearly document deferred security requirements.

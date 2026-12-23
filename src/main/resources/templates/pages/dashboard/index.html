@@ -7,26 +7,19 @@
       <div>
         <p class="eyebrow">Overview</p>
         <h1 class="page-title" th:text="${pageTitle}">Dashboard</h1>
-        <p class="page-subtitle">A clear view of bills, due dates and payments.</p>
+        <p class="page-subtitle">A current view of bills, outstanding balances and approaching due dates.</p>
       </div>
-      <button class="btn btn-primary" type="button" disabled aria-disabled="true">
-        <img class="nav-icon" th:src="@{/icons/cloud-upload.svg}" alt="" aria-hidden="true">
-        Upload <span class="availability-label">Coming soon</span>
-      </button>
+      <a class="btn btn-primary" th:href="@{/bills}">Manage bills</a>
     </div>
-
-    <aside class="preview-notice" role="note">
-      <img class="nav-icon" th:src="@{/icons/circle-alert.svg}" alt="" aria-hidden="true">
-      <span><strong>Illustrative interface only.</strong> No client financial records are displayed.
-        Amounts will use Indian grouping (for example, ₹12,34,567.89).</span>
-    </aside>
 
     <section aria-labelledby="financial-summary-title">
       <div class="section-heading">
-        <h2 id="financial-summary-title" class="section-title">Financial summary</h2>
-        <p class="section-hint">Values appear when bill data is connected.</p>
+        <div>
+          <h2 id="financial-summary-title" class="section-title">Financial summary</h2>
+          <p class="section-hint">Active bills only; archived records are excluded.</p>
+        </div>
       </div>
-      <div class="summary-grid">
+      <div class="summary-grid dashboard-summary-grid">
         <article class="summary-card">
           <div class="summary-card-header">
             <h3 class="summary-label">Total Bill Amount</h3>
@@ -34,8 +27,8 @@
               <img class="icon" th:src="@{/icons/receipt-text.svg}" alt="">
             </span>
           </div>
-          <strong class="summary-value">₹ —</strong>
-          <span class="summary-note">No records loaded</span>
+          <strong class="summary-value" th:text="${dashboard.totalBillAmountDisplay}">₹0.00</strong>
+          <span class="summary-note" th:text="|${dashboard.totalBills} active bills|">0 active bills</span>
         </article>
         <article class="summary-card">
           <div class="summary-card-header">
@@ -44,8 +37,8 @@
               <img class="icon" th:src="@{/icons/circle-dollar-sign.svg}" alt="">
             </span>
           </div>
-          <strong class="summary-value">₹ —</strong>
-          <span class="summary-note">No records loaded</span>
+          <strong class="summary-value" th:text="${dashboard.totalAmountPaidDisplay}">₹0.00</strong>
+          <span class="summary-note">Recorded payments</span>
         </article>
         <article class="summary-card">
           <div class="summary-card-header">
@@ -54,111 +47,79 @@
               <img class="icon" th:src="@{/icons/wallet-cards.svg}" alt="">
             </span>
           </div>
-          <strong class="summary-value">₹ —</strong>
-          <span class="summary-note">No records loaded</span>
-        </article>
-        <article class="summary-card">
-          <div class="summary-card-header">
-            <h3 class="summary-label">Overdue Amount</h3>
-            <span class="summary-icon-wrap" aria-hidden="true">
-              <img class="icon" th:src="@{/icons/clock-3.svg}" alt="">
-            </span>
-          </div>
-          <strong class="summary-value">₹ —</strong>
-          <span class="summary-note">No records loaded</span>
+          <strong class="summary-value" th:text="${dashboard.outstandingAmountDisplay}">₹0.00</strong>
+          <span class="summary-note">Remaining across active bills</span>
         </article>
       </div>
     </section>
 
     <section class="section-block" aria-labelledby="operations-title">
       <div class="section-heading">
-        <h2 id="operations-title" class="section-title">Bill activity</h2>
-        <p class="section-hint">Counts are unavailable until bill data is connected.</p>
+        <div>
+          <h2 id="operations-title" class="section-title">Bill activity</h2>
+          <p class="section-hint">Due statuses use the current business date in Asia/Kolkata.</p>
+        </div>
       </div>
-      <div class="operational-grid">
-        <article class="operational-card"><span class="operational-label">Total Bills</span><strong class="operational-value">—</strong></article>
-        <article class="operational-card"><span class="operational-label">Pending Bills</span><strong class="operational-value">—</strong></article>
-        <article class="operational-card"><span class="operational-label">Paid Bills</span><strong class="operational-value">—</strong></article>
-        <article class="operational-card"><span class="operational-label">Overdue Bills</span><strong class="operational-value">—</strong></article>
-        <article class="operational-card"><span class="operational-label">Bills Due Today</span><strong class="operational-value">—</strong></article>
-        <article class="operational-card"><span class="operational-label">Bills Due Within 7 Days</span><strong class="operational-value">—</strong></article>
+      <div class="operational-grid dashboard-activity-grid">
+        <article class="operational-card">
+          <span class="operational-label">Total active bills</span>
+          <strong class="operational-value" th:text="${dashboard.totalBills}">0</strong>
+        </article>
+        <article class="operational-card">
+          <span class="operational-label">Upcoming</span>
+          <strong class="operational-value" th:text="${dashboard.upcomingCount}">0</strong>
+        </article>
+        <article class="operational-card">
+          <span class="operational-label">Due today</span>
+          <strong class="operational-value" th:text="${dashboard.dueTodayCount}">0</strong>
+        </article>
+        <article class="operational-card">
+          <span class="operational-label">Overdue</span>
+          <strong class="operational-value" th:text="${dashboard.overdueCount}">0</strong>
+        </article>
       </div>
     </section>
 
-    <section class="section-block" aria-labelledby="bills-title">
+    <section class="section-block" aria-labelledby="priority-bills-title">
       <div class="section-heading">
         <div>
-          <h2 id="bills-title" class="section-title">Bills</h2>
-          <p class="section-hint">Search, filters and sorting are placeholders until bill data is available.</p>
+          <h2 id="priority-bills-title" class="section-title">Bills needing attention</h2>
+          <p class="section-hint">Overdue, due today and unpaid bills due within the next seven days.</p>
         </div>
+        <a class="btn btn-secondary" th:href="@{/bills}">View all bills</a>
       </div>
-
-      <details class="icd-legend">
-        <summary>ICD status scale</summary>
-        <p class="section-hint">ICD = Current Calendar Date - Due Date. This preview does not calculate ICD values.</p>
-        <span class="status-badge icd-status--le-minus-15">ICD ≤ -15: Green</span>
-        <span class="status-badge icd-status--minus-14-to-minus-8">ICD -14 to -8: Yellow-green</span>
-        <span class="status-badge icd-status--minus-7-to-minus-4">ICD -7 to -4: Amber</span>
-        <span class="status-badge icd-status--minus-3-to-minus-1">ICD -3 to -1: Orange</span>
-        <span class="status-badge icd-status--zero">ICD 0: Red</span>
-        <span class="status-badge icd-status--one-plus">ICD ≥ 1: Dark red</span>
-        <span class="status-badge icd-status--fully-paid">Fully paid: Neutral</span>
-      </details>
-
-      <div class="bill-panel">
-        <div class="filter-toolbar" role="search" aria-label="Bill search and filters">
-          <label class="filter-search-wrap">
-            <span class="sr-only">Search bills</span>
-            <img class="icon" th:src="@{/icons/search.svg}" alt="" aria-hidden="true">
-            <input class="filter-control" type="search" placeholder="Search bills" disabled aria-disabled="true">
-          </label>
-          <label>
-            <span class="sr-only">Department filter</span>
-            <select class="filter-control" disabled aria-disabled="true">
-              <option>All departments</option>
-            </select>
-          </label>
-          <label>
-            <span class="sr-only">Payment status filter</span>
-            <select class="filter-control" disabled aria-disabled="true">
-              <option>All payment statuses</option>
-            </select>
-          </label>
-          <label>
-            <span class="sr-only">Date range filter</span>
-            <input class="filter-control" type="text" placeholder="Date range" disabled aria-disabled="true">
-          </label>
-          <button class="btn btn-secondary" type="button" disabled aria-disabled="true">
-            <img class="nav-icon" th:src="@{/icons/arrow-down-up.svg}" alt="" aria-hidden="true">
-            Sort
-          </button>
-        </div>
-
-        <div class="table-scroll" role="region" aria-label="Bills table" tabindex="0">
-          <table class="data-table">
-            <caption class="sr-only">Bill details with dates, amounts, ICD and payment status</caption>
-            <thead>
-              <tr>
-                <th scope="col">Bill ID</th>
-                <th scope="col">Department Code</th>
-                <th scope="col">Doc Date</th>
-                <th scope="col">Due Date</th>
-                <th scope="col" class="numeric">Bill Amount</th>
-                <th scope="col" class="numeric">Amount Paid</th>
-                <th scope="col">ICD</th>
-                <th scope="col">Payment Status</th>
-                <th scope="col">Due Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr th:if="${emptyDashboardState}">
-                <td colspan="9" class="empty-cell">
-                  <div th:replace="~{fragments/empty-state :: emptyState('No bills to display', 'Bill records will appear here when the feature is available.', 'This dashboard preview contains no client financial data.')}"></div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+      <div id="priority-bills" class="priority-bill-list" th:if="${!#lists.isEmpty(dashboard.priorityBills)}">
+        <article class="priority-bill-card" th:each="bill : ${dashboard.priorityBills}">
+          <div class="priority-bill-main">
+            <p class="priority-bill-doc" th:text="${bill.billDoc}">Bill document</p>
+            <p class="priority-bill-department" th:text="|Department ${bill.departmentCode}|">Department</p>
+          </div>
+          <div class="priority-bill-balance">
+            <span class="priority-bill-label">Outstanding</span>
+            <strong th:text="${bill.outstandingAmountDisplay}">₹0.00</strong>
+          </div>
+          <div class="priority-bill-status">
+            <span class="status-badge"
+                  th:classappend="${bill.dueStatus.name() == 'OVERDUE'} ? ' status-payment-overdue' : (${bill.dueStatus.name() == 'DUE_TODAY'} ? ' status-payment-partial' : ' status-payment-pending')"
+                  th:text="${#strings.replace(bill.dueStatus.name(), '_', ' ')}">Due status</span>
+            <span class="priority-bill-due" th:text="|Due ${bill.dueDate}|">Due date</span>
+          </div>
+          <div class="priority-bill-icd">
+            <span class="priority-bill-label">ICD</span>
+            <span class="status-badge"
+                  th:classappend="${bill.icd <= -15} ? ' icd-status--le-minus-15' : (${bill.icd <= -8} ? ' icd-status--minus-14-to-minus-8' : (${bill.icd <= -4} ? ' icd-status--minus-7-to-minus-4' : (${bill.icd <= -1} ? ' icd-status--minus-3-to-minus-1' : (${bill.icd == 0} ? ' icd-status--zero' : ' icd-status--one-plus'))))"
+                  th:text="${bill.icd}">0</span>
+          </div>
+          <a class="btn btn-secondary priority-bill-open" th:href="@{/bills(search=${bill.billDoc})}"
+             th:aria-label="|Open bill ${bill.billDoc}|">Open</a>
+        </article>
+      </div>
+      <div class="empty-state dashboard-empty-state" th:if="${#lists.isEmpty(dashboard.priorityBills)}">
+        <span class="empty-state-icon" aria-hidden="true">
+          <img class="icon" th:src="@{/icons/files.svg}" alt="">
+        </span>
+        <h3 class="empty-state-title">No bills need attention soon</h3>
+        <p class="empty-state-copy">Overdue bills and unpaid bills due within seven days will appear here.</p>
       </div>
     </section>
   </th:block>
