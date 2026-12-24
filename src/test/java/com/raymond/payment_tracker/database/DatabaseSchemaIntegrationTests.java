@@ -51,13 +51,15 @@ class DatabaseSchemaIntegrationTests {
 	}
 
 	@Test
-	void appliesAllSevenSchemaMigrations() {
-		assertEquals("7", flyway.info().current().getVersion().getVersion());
-		assertEquals(7, flyway.info().applied().length);
+	void appliesAllEightSchemaMigrations() {
+		assertEquals("8", flyway.info().current().getVersion().getVersion());
+		assertEquals(8, flyway.info().applied().length);
 		assertEquals("users",
 				jdbcTemplate.queryForObject("SELECT to_regclass('public.users')::text", String.class));
 		assertEquals("bill_audit_events",
 				jdbcTemplate.queryForObject("SELECT to_regclass('public.bill_audit_events')::text", String.class));
+		assertEquals("payment_audit_events",
+				jdbcTemplate.queryForObject("SELECT to_regclass('public.payment_audit_events')::text", String.class));
 	}
 
 	@Test
@@ -124,6 +126,34 @@ class DatabaseSchemaIntegrationTests {
 				() -> insertPaymentWithAmount(billId, userId, "'NaN'::NUMERIC"));
 		assertThrows(DataIntegrityViolationException.class,
 				() -> insertPaymentWithAmount(billId, userId, "'Infinity'::NUMERIC"));
+	}
+
+	@Test
+	void requiresCompletePaymentVoidAndIdempotencyMetadata() {
+		long userId = insertUser(uniqueValue("user"));
+		long billId = insertBill(uniqueValue("bill"), uniqueValue("department"));
+		String key = uniqueValue("idempotency");
+		String fingerprint = "a".repeat(64);
+		jdbcTemplate.update(
+				"INSERT INTO payments "
+						+ "(bill_id, amount, payment_date, recorded_by, idempotency_key, request_fingerprint) "
+						+ "VALUES (?, 1.00, DATE '2026-01-02', ?, ?, ?)",
+				billId, userId, key, fingerprint);
+		assertThrows(DataIntegrityViolationException.class, () -> jdbcTemplate.update(
+				"INSERT INTO payments "
+						+ "(bill_id, amount, payment_date, recorded_by, idempotency_key, request_fingerprint) "
+						+ "VALUES (?, 1.00, DATE '2026-01-02', ?, ?, ?)",
+				billId, userId, key, fingerprint));
+		assertThrows(DataIntegrityViolationException.class, () -> jdbcTemplate.update(
+				"INSERT INTO payments "
+						+ "(bill_id, amount, payment_date, recorded_by, voided_at, voided_by, void_reason) "
+						+ "VALUES (?, 1.00, DATE '2026-01-02', ?, CURRENT_TIMESTAMP, ?, '  ')",
+				billId, userId, userId));
+		assertThrows(DataIntegrityViolationException.class, () -> jdbcTemplate.update(
+				"INSERT INTO payments "
+						+ "(bill_id, amount, payment_date, recorded_by, idempotency_key, request_fingerprint) "
+						+ "VALUES (?, 1.00, DATE '2026-01-02', ?, ?, ?)",
+				billId, userId, uniqueValue("idempotency"), "z".repeat(64)));
 	}
 
 	@Test

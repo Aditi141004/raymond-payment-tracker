@@ -20,6 +20,7 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.ZoneOffset;
 
@@ -184,7 +185,7 @@ public class BillRepository {
 				+ "SELECT id, bill_doc, department_code, due_date, bill_amount "
 				+ "FROM bills WHERE archived_at IS NULL"
 				+ "), payment_totals AS ("
-				+ "SELECT p.bill_id, SUM(p.amount) AS amount_paid "
+				+ "SELECT p.bill_id, " + PaymentLedgerSql.activeAmountSum("p") + " AS amount_paid "
 				+ "FROM payments p JOIN active_bills b ON b.id = p.bill_id GROUP BY p.bill_id"
 				+ "), bill_summaries AS ("
 				+ "SELECT b.*, COALESCE(p.amount_paid, 0::numeric) AS amount_paid, "
@@ -308,9 +309,9 @@ public class BillRepository {
 	}
 
 	/**
-	 * Every future payment writer must lock this bill row FOR UPDATE, reject archived bills,
-	 * and validate the aggregate payment total in the same transaction. Reductions and archival
-	 * rely on that shared lock protocol.
+	 * Bill updates and payment mutations serialize through this row lock before changing financial
+	 * state. Payment writes must use {@link #lockForPayment(long)} and validate totals in the same
+	 * transaction; archival and amount reductions rely on this shared protocol.
 	 */
 	@Transactional
 	public Bill update(
@@ -351,6 +352,26 @@ public class BillRepository {
 				.query(BILL_ROW_MAPPER)
 				.optional()
 				.orElseThrow(StaleBillException::new));
+	}
+
+	@Transactional(propagation = Propagation.MANDATORY)
+	public Bill lockForPayment(long id) {
+		requireId(id);
+		return lockBill(id);
+	}
+
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void touchAfterPayment(long id) {
+		requireId(id);
+		int updated = safely("Unable to update bill timestamp.", () -> jdbcClient.sql(
+						"UPDATE bills SET updated_at = GREATEST("
+								+ "CURRENT_TIMESTAMP, updated_at + INTERVAL '1 microsecond') "
+								+ "WHERE id = :id AND archived_at IS NULL")
+				.param("id", id)
+				.update());
+		if (updated != 1) {
+			throw new BillArchivedException();
+		}
 	}
 
 	@Transactional
@@ -435,7 +456,7 @@ public class BillRepository {
 		String sql = "WITH candidate_bills AS (SELECT " + prefixedBillColumns() + " FROM bills b WHERE "
 				+ String.join(" AND ", candidatePredicates)
 				+ "), payment_totals AS ("
-				+ "SELECT p.bill_id, SUM(p.amount) AS amount_paid FROM payments p "
+				+ "SELECT p.bill_id, " + PaymentLedgerSql.activeAmountSum("p") + " AS amount_paid FROM payments p "
 				+ "JOIN candidate_bills cb ON cb.id = p.bill_id GROUP BY p.bill_id"
 				+ "), bill_summaries AS ("
 				+ "SELECT cb.*, COALESCE(pt.amount_paid, 0::numeric) AS amount_paid, "
@@ -466,7 +487,8 @@ public class BillRepository {
 
 	private BigDecimal totalPayments(long billId) {
 		return safely("Unable to verify bill payments.", () -> jdbcClient.sql(
-							"SELECT COALESCE(SUM(amount), 0::numeric) FROM payments WHERE bill_id = :billId")
+							"SELECT COALESCE(" + PaymentLedgerSql.activeAmountSum("payments") + ", 0::numeric) "
+									+ "FROM payments WHERE bill_id = :billId")
 					.param("billId", billId)
 					.query(BigDecimal.class)
 					.single());

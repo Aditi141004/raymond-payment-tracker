@@ -95,6 +95,7 @@ public class SecurityConfiguration {
 								"/favicon.ico")
 						.permitAll()
 						.requestMatchers("/api/bills", "/api/bills/**").hasRole("USER")
+						.requestMatchers("/api/payments", "/api/payments/**").hasRole("USER")
 						.requestMatchers("/api/excel-imports", "/api/excel-imports/**").hasRole("USER")
 						.anyRequest().authenticated())
 				.exceptionHandling(exceptionHandling -> exceptionHandling

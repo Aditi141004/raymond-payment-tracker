@@ -17,6 +17,10 @@
     includeArchived: false,
     editing: null,
     submitting: false,
+    paymentSubmitting: false,
+    paymentBill: null,
+    paymentIdempotencyKey: null,
+    paymentKeyPayload: null,
     dialogReturnFocus: new Map(),
   };
   const mutatingBillIds = new Set();
@@ -60,6 +64,15 @@
     detailsTitle: document.getElementById("bill-details-title"),
     detailsActions: document.getElementById("bill-details-actions"),
     create: document.getElementById("create-bill"),
+    paymentDialog: document.getElementById("bill-payment-dialog"),
+    paymentForm: document.getElementById("bill-payment-form"),
+    paymentSummary: document.getElementById("bill-payment-summary"),
+    paymentAmount: document.getElementById("bill-payment-amount"),
+    paymentDate: document.getElementById("bill-payment-date"),
+    paymentReference: document.getElementById("bill-payment-reference"),
+    paymentRemarks: document.getElementById("bill-payment-remarks"),
+    paymentError: document.getElementById("bill-payment-error"),
+    paymentSubmit: document.getElementById("submit-bill-payment"),
   };
 
   const csrfInput = document.querySelector('#logout-form input[name="_csrf"]');
@@ -270,6 +283,9 @@
       actions.append(actionButton("Restore", "restore", bill));
     } else {
       actions.append(actionButton("Edit", "edit", bill));
+      if (bill.paymentStatus !== "PAID") {
+        actions.append(actionButton("Record payment", "record-payment", bill));
+      }
       actions.append(actionButton("Archive", "archive", bill, true));
     }
     cell.append(actions);
@@ -322,6 +338,9 @@
       actions.append(actionButton("Restore", "restore", bill));
     } else {
       actions.append(actionButton("Edit", "edit", bill));
+      if (bill.paymentStatus !== "PAID") {
+        actions.append(actionButton("Record payment", "record-payment", bill));
+      }
       actions.append(actionButton("Archive", "archive", bill, true));
     }
     card.append(outstanding, facts, actions);
@@ -357,6 +376,7 @@
       edit: "pencil",
       archive: "archive",
       restore: "archive-restore",
+      "record-payment": "credit-card",
     })[action]}.svg`;
     button.append(icon);
     return button;
@@ -560,15 +580,80 @@
     appendDetail("Archived", bill.archivedAt ? formatDateTime(bill.archivedAt) : "No");
 
     elements.detailsActions.replaceChildren();
+    const paymentHistory = document.createElement("a");
+    paymentHistory.className = "btn btn-secondary";
+    paymentHistory.href = `/payments?billId=${encodeURIComponent(String(bill.id))}`;
+    paymentHistory.textContent = "Payment history";
+    elements.detailsActions.append(paymentHistory);
     if (bill.archivedAt) {
       elements.detailsActions.append(actionButton("Restore", "restore", bill));
     } else {
+      if (bill.paymentStatus !== "PAID") {
+        elements.detailsActions.append(actionButton("Record payment", "record-payment", bill));
+      }
       elements.detailsActions.append(
         actionButton("Edit", "edit", bill),
         actionButton("Archive", "archive", bill, true),
       );
     }
     openDialog(elements.detailsDialog, elements.detailsDialog.querySelector("[data-close-dialog]"));
+  }
+
+  function businessDateToday() {
+    return new Intl.DateTimeFormat("en-CA", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      timeZone: businessDateZone,
+    }).format(new Date());
+  }
+
+  function openPaymentDialog(bill, returnFocus = document.activeElement) {
+    state.paymentBill = bill;
+    state.paymentIdempotencyKey = null;
+    state.paymentKeyPayload = null;
+    elements.paymentForm.reset();
+    elements.paymentSummary.textContent =
+      `Bill ${bill.billDoc} · Department ${bill.departmentCode} · Outstanding ${formatInr(bill.outstandingAmount)}`;
+    elements.paymentAmount.value = bill.outstandingAmount;
+    elements.paymentAmount.max = bill.outstandingAmount;
+    elements.paymentDate.value = businessDateToday();
+    hideError(elements.paymentError);
+    openDialog(elements.paymentDialog, elements.paymentAmount, returnFocus);
+  }
+
+  async function submitBillPayment(event) {
+    event.preventDefault();
+    if (state.paymentSubmitting || !state.paymentBill || !elements.paymentForm.reportValidity()) return;
+    state.paymentSubmitting = true;
+    elements.paymentSubmit.disabled = true;
+    hideError(elements.paymentError);
+    const body = {
+      billId: Number(state.paymentBill.id),
+      amount: elements.paymentAmount.value.trim() || null,
+      paymentDate: elements.paymentDate.value,
+      referenceNumber: elements.paymentReference.value.trim() || null,
+      remarks: elements.paymentRemarks.value.trim() || null,
+    };
+    const payload = JSON.stringify(body);
+    if (state.paymentKeyPayload !== payload) {
+      state.paymentKeyPayload = payload;
+      state.paymentIdempotencyKey = crypto.randomUUID();
+    }
+    try {
+      await apiRequest("/api/payments", {
+        method: "POST",
+        headers: { "Idempotency-Key": state.paymentIdempotencyKey },
+        body: payload,
+      });
+      elements.paymentDialog.close();
+      await loadBills();
+    } catch (error) {
+      showError(error.message || "The payment could not be recorded.", elements.paymentError);
+    } finally {
+      state.paymentSubmitting = false;
+      elements.paymentSubmit.disabled = false;
+    }
   }
 
   function formatDateTime(instant) {
@@ -660,6 +745,7 @@
   elements.create.addEventListener("click", openCreateDialog);
   document.querySelector("[data-empty-create]").addEventListener("click", openCreateDialog);
   elements.form.addEventListener("submit", submitBill);
+  elements.paymentForm.addEventListener("submit", submitBillPayment);
   filtersForm.addEventListener("submit", (event) => {
     event.preventDefault();
     window.clearTimeout(searchTimer);
@@ -692,6 +778,15 @@
       }
       if (action === "archive") archiveBill(bill);
       if (action === "restore") restoreBill(bill);
+      if (action === "record-payment") {
+        let returnFocus = actionButtonElement;
+        if (elements.detailsDialog.open) {
+          state.dialogReturnFocus.set(elements.detailsDialog, null);
+          closeDialog(elements.detailsDialog);
+          returnFocus = elements.create;
+        }
+        openPaymentDialog(bill, returnFocus);
+      }
     }
   });
 
@@ -740,7 +835,7 @@
     loadBills();
   });
 
-  for (const dialog of [elements.formDialog, elements.detailsDialog]) {
+  for (const dialog of [elements.formDialog, elements.detailsDialog, elements.paymentDialog]) {
     dialog.addEventListener("close", () => restoreDialogFocus(dialog));
   }
 

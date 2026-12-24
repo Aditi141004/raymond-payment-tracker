@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/base :: layout(~{::paymentsContent})}">
+<body>
+  <th:block th:fragment="paymentsContent">
+    <section class="bill-management payment-management" aria-labelledby="payments-page-title">
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">Financial ledger</p>
+          <h1 id="payments-page-title" class="page-title">Payments</h1>
+          <p class="page-subtitle">Record collections and review payment history by bill.</p>
+        </div>
+      </div>
+
+      <section class="bill-panel section-block" aria-labelledby="record-payment-title">
+        <h2 id="record-payment-title" class="section-title">Record a payment</h2>
+        <p class="section-hint">Leave amount blank to record the full outstanding balance. Voiding corrects tracking only and does not reverse a bank transfer.</p>
+        <form id="payment-record-form" class="filter-toolbar">
+          <label>
+            <span class="filter-label">Bill ID</span>
+            <input id="payment-bill-id" class="form-control" type="number" min="1" step="1" required>
+          </label>
+          <button id="load-payment-bill" class="btn btn-secondary" type="button">Load bill</button>
+          <p id="payment-bill-summary" class="section-hint" aria-live="polite">Load an active, outstanding bill before recording payment.</p>
+          <label>
+            <span class="filter-label">Amount (INR)</span>
+            <input id="payment-amount" class="form-control" type="number" min="0.01"
+                   max="99999999999999999.99" step="0.01" inputmode="decimal">
+          </label>
+          <label>
+            <span class="filter-label">Payment date</span>
+            <input id="payment-date" class="form-control" type="date" required>
+          </label>
+          <label>
+            <span class="filter-label">Reference number (optional)</span>
+            <input id="payment-reference" class="form-control" maxlength="1000">
+          </label>
+          <label>
+            <span class="filter-label">Remarks (optional)</span>
+            <input id="payment-remarks" class="form-control" maxlength="5000">
+          </label>
+          <button id="submit-payment" class="btn btn-primary" type="submit" disabled>Record payment</button>
+        </form>
+        <div id="payment-form-error" class="bill-message bill-message-error" role="alert" hidden></div>
+      </section>
+
+      <section class="bill-panel section-block" aria-labelledby="payment-history-title">
+        <div class="page-heading">
+          <div>
+            <h2 id="payment-history-title" class="section-title">Payment history</h2>
+            <p class="section-hint">Voided entries remain visible and are excluded from bill balances and dashboard totals.</p>
+          </div>
+          <form id="payment-history-filter" class="filter-toolbar" role="search" aria-label="Filter payment history">
+            <label>
+              <span class="filter-label">Bill ID</span>
+              <input id="payment-history-bill-id" class="form-control" type="number" min="1" step="1">
+            </label>
+            <label class="bill-archived-filter">
+              <input id="payment-include-voided" type="checkbox" checked>
+              <span>Include voided</span>
+            </label>
+            <button class="btn btn-secondary" type="submit">Apply filters</button>
+          </form>
+        </div>
+        <div id="payment-error" class="bill-message bill-message-error" role="alert" hidden></div>
+        <div id="payment-loading" class="bill-message" role="status" aria-live="polite" hidden>
+          <span class="loading-indicator" aria-hidden="true"></span>
+          Loading payments…
+        </div>
+        <div id="payment-empty" class="empty-state" aria-live="polite" hidden>
+          <h3 class="empty-state-title">No payments found</h3>
+          <p class="empty-state-copy">Payments for this filter will appear here.</p>
+        </div>
+        <div id="payment-table-region" class="table-scroll" role="region"
+             aria-label="Payment history" tabindex="0" aria-busy="false">
+          <table class="data-table">
+            <caption class="sr-only">Recorded payment history, including voided entries</caption>
+            <thead>
+              <tr>
+                <th scope="col">Payment date</th>
+                <th scope="col">Bill Doc</th>
+                <th scope="col">Department</th>
+                <th scope="col" class="numeric">Amount</th>
+                <th scope="col">Reference</th>
+                <th scope="col">Status</th>
+                <th scope="col">Voiding details</th>
+                <th scope="col"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody id="payment-rows"></tbody>
+          </table>
+        </div>
+        <nav id="payment-pagination" class="bill-pagination" aria-label="Payment history pages" hidden>
+          <p id="payment-page-summary" class="section-hint" aria-live="polite"></p>
+          <div class="bill-pagination-actions">
+            <button id="payment-previous" class="btn btn-secondary" type="button">Previous</button>
+            <button id="payment-next" class="btn btn-secondary" type="button">Next</button>
+          </div>
+        </nav>
+      </section>
+    </section>
+
+    <dialog id="payment-void-dialog" class="bill-dialog" aria-labelledby="payment-void-title">
+      <form id="payment-void-form" class="bill-dialog-form" method="dialog">
+        <header class="bill-dialog-header">
+          <div>
+            <p class="eyebrow">Correct payment tracking</p>
+            <h2 id="payment-void-title" class="section-title">Void payment entry</h2>
+            <p class="section-hint">This does not reverse a bank transfer.</p>
+          </div>
+          <button class="bill-dialog-close" type="button" data-close-payment-dialog aria-label="Close void form">×</button>
+        </header>
+        <div class="bill-dialog-body">
+          <label>
+            <span class="form-label">Reason (required)</span>
+            <textarea id="payment-void-reason" class="form-control" maxlength="2000" required></textarea>
+          </label>
+          <div id="payment-void-error" class="bill-message bill-message-error" role="alert" hidden></div>
+        </div>
+        <footer class="bill-dialog-footer">
+          <button class="btn btn-secondary" type="button" data-close-payment-dialog>Cancel</button>
+          <button id="confirm-payment-void" class="btn btn-danger" type="submit">Void entry</button>
+        </footer>
+      </form>
+    </dialog>
+
+    <script th:src="@{/js/payments.js}" defer></script>
+  </th:block>
+</body>
+</html>

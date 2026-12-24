@@ -223,6 +223,45 @@
       </div>
     </dialog>
 
+    <dialog id="bill-payment-dialog" class="bill-dialog" aria-labelledby="bill-payment-title"
+            aria-describedby="bill-payment-caption">
+      <form id="bill-payment-form" class="bill-dialog-form" method="dialog">
+        <header class="bill-dialog-header">
+          <div>
+            <p class="eyebrow">Payment entry</p>
+            <h2 id="bill-payment-title" class="section-title">Record payment</h2>
+            <p id="bill-payment-caption" class="section-hint">The amount is prefilled with the current outstanding balance. Reduce it to record a partial payment.</p>
+          </div>
+          <button class="bill-dialog-close" type="button" data-close-dialog aria-label="Close payment form">×</button>
+        </header>
+        <div class="bill-dialog-body">
+          <p id="bill-payment-summary" class="section-hint"></p>
+          <label>
+            <span class="form-label">Amount (INR)</span>
+            <input id="bill-payment-amount" class="form-control" type="number" min="0.01"
+                   max="99999999999999999.99" step="0.01" inputmode="decimal" required>
+          </label>
+          <label>
+            <span class="form-label">Payment date</span>
+            <input id="bill-payment-date" class="form-control" type="date" required>
+          </label>
+          <label>
+            <span class="form-label">Reference number <span class="section-hint">(optional)</span></span>
+            <input id="bill-payment-reference" class="form-control" maxlength="1000">
+          </label>
+          <label>
+            <span class="form-label">Remarks <span class="section-hint">(optional)</span></span>
+            <textarea id="bill-payment-remarks" class="form-control bill-remarks" maxlength="5000"></textarea>
+          </label>
+          <div id="bill-payment-error" class="bill-message bill-message-error" role="alert" hidden></div>
+        </div>
+        <footer class="bill-dialog-footer">
+          <button class="btn btn-secondary" type="button" data-close-dialog>Cancel</button>
+          <button id="submit-bill-payment" class="btn btn-primary" type="submit">Record payment</button>
+        </footer>
+      </form>
+    </dialog>
+
     <script th:src="@{/js/bills.js}" defer></script>
   </th:block>
 </body>

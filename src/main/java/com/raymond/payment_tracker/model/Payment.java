@@ -13,5 +13,8 @@ public record Payment(
 		String remarks,
 		Long recordedBy,
 		Instant createdAt,
-		Instant updatedAt) {
+		Instant updatedAt,
+		Instant voidedAt,
+		Long voidedBy,
+		String voidReason) {
 }
