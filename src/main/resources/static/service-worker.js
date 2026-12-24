@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "raymond-payment-tracker-public-";
-const CACHE_NAME = `${CACHE_PREFIX}v1`;
+const CACHE_NAME = `${CACHE_PREFIX}v2`;
 const OFFLINE_URL = "/offline.html";
 
 const PUBLIC_ASSETS = new Map([
@@ -80,6 +80,41 @@ self.addEventListener("fetch", (event) => {
 
   const expectedType = requestUrl.search === "" ? PUBLIC_ASSETS.get(requestUrl.pathname) : undefined;
   if (!expectedType) {
+    return;
+  }
+    // Prefer current frontend code over cached versions.
+  if (
+    requestUrl.pathname === "/css/app.css" ||
+    requestUrl.pathname === "/js/app.js"
+  ) {
+    event.respondWith((async () => {
+      let response;
+
+      try {
+        response = await fetch(request, {
+          cache: "no-store"
+        });
+      } catch {
+        const cache = await caches.open(CACHE_NAME);
+        return (await cache.match(request)) || Response.error();
+      }
+
+      if (isExpectedSuccessfulResponse(
+        response,
+        requestUrl.pathname,
+        expectedType
+      )) {
+        try {
+          const cache = await caches.open(CACHE_NAME);
+          await cache.put(request, response.clone());
+        } catch (error) {
+          console.warn("Unable to update asset cache.", error);
+        }
+      }
+
+      return response;
+    })());
+
     return;
   }
 

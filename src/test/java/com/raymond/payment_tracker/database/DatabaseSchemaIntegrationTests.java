@@ -1,5 +1,7 @@
 package com.raymond.payment_tracker.database;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -49,13 +51,15 @@ class DatabaseSchemaIntegrationTests {
 	}
 
 	@Test
-	void appliesAllSixSchemaMigrations() {
-		assertEquals("6", flyway.info().current().getVersion().getVersion());
-		assertEquals(6, flyway.info().applied().length);
+	void appliesAllEightSchemaMigrations() {
+		assertEquals("8", flyway.info().current().getVersion().getVersion());
+		assertEquals(8, flyway.info().applied().length);
 		assertEquals("users",
 				jdbcTemplate.queryForObject("SELECT to_regclass('public.users')::text", String.class));
 		assertEquals("bill_audit_events",
 				jdbcTemplate.queryForObject("SELECT to_regclass('public.bill_audit_events')::text", String.class));
+		assertEquals("payment_audit_events",
+				jdbcTemplate.queryForObject("SELECT to_regclass('public.payment_audit_events')::text", String.class));
 	}
 
 	@Test
@@ -125,6 +129,34 @@ class DatabaseSchemaIntegrationTests {
 	}
 
 	@Test
+	void requiresCompletePaymentVoidAndIdempotencyMetadata() {
+		long userId = insertUser(uniqueValue("user"));
+		long billId = insertBill(uniqueValue("bill"), uniqueValue("department"));
+		String key = uniqueValue("idempotency");
+		String fingerprint = "a".repeat(64);
+		jdbcTemplate.update(
+				"INSERT INTO payments "
+						+ "(bill_id, amount, payment_date, recorded_by, idempotency_key, request_fingerprint) "
+						+ "VALUES (?, 1.00, DATE '2026-01-02', ?, ?, ?)",
+				billId, userId, key, fingerprint);
+		assertThrows(DataIntegrityViolationException.class, () -> jdbcTemplate.update(
+				"INSERT INTO payments "
+						+ "(bill_id, amount, payment_date, recorded_by, idempotency_key, request_fingerprint) "
+						+ "VALUES (?, 1.00, DATE '2026-01-02', ?, ?, ?)",
+				billId, userId, key, fingerprint));
+		assertThrows(DataIntegrityViolationException.class, () -> jdbcTemplate.update(
+				"INSERT INTO payments "
+						+ "(bill_id, amount, payment_date, recorded_by, voided_at, voided_by, void_reason) "
+						+ "VALUES (?, 1.00, DATE '2026-01-02', ?, CURRENT_TIMESTAMP, ?, '  ')",
+				billId, userId, userId));
+		assertThrows(DataIntegrityViolationException.class, () -> jdbcTemplate.update(
+				"INSERT INTO payments "
+						+ "(bill_id, amount, payment_date, recorded_by, idempotency_key, request_fingerprint) "
+						+ "VALUES (?, 1.00, DATE '2026-01-02', ?, ?, ?)",
+				billId, userId, uniqueValue("idempotency"), "z".repeat(64)));
+	}
+
+	@Test
 	void restrictsImportStatusesToAllowedValues() {
 		long userId = insertUser(uniqueValue("user"));
 		String[] importStatuses = {"STAGED", "PROCESSING", "COMPLETED", "FAILED", "CANCELLED"};
@@ -191,11 +223,24 @@ class DatabaseSchemaIntegrationTests {
 	}
 
 	private long insertRow(long importId, int rowNumber, String sourceBillDoc, Long billId, String status) {
+		boolean requiresStagedData = List.of("STAGED", "INSERTED", "UNCHANGED", "CONFLICT").contains(status);
+		String billDoc = requiresStagedData && sourceBillDoc == null
+				? uniqueValue("import-row-bill")
+				: sourceBillDoc;
 		return jdbcTemplate.queryForObject(
 				"INSERT INTO excel_import_rows "
-						+ "(import_id, row_number, source_bill_doc, bill_id, processing_status) "
-						+ "VALUES (?, ?, ?, ?, ?) RETURNING id",
-				Long.class, importId, rowNumber, sourceBillDoc, billId, status);
+						+ "(import_id, row_number, source_bill_doc, bill_id, processing_status, "
+						+ "source_doc_date, source_due_date, source_bill_amount) "
+						+ "VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
+				Long.class,
+				importId,
+				rowNumber,
+				billDoc,
+				billId,
+				status,
+				requiresStagedData ? LocalDate.of(2026, 1, 1) : null,
+				requiresStagedData ? LocalDate.of(2026, 1, 31) : null,
+				requiresStagedData ? new BigDecimal("10.00") : null);
 	}
 
 	private String uniqueValue(String prefix) {

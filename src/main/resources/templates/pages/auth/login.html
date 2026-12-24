@@ -19,17 +19,28 @@
     <h1 id="login-title" class="page-title">Sign in</h1>
     <p class="page-subtitle">Enter your credentials to continue to the bill and payment workspace.</p>
 
-    <p class="auth-error" th:if="${param.error}" role="alert">
-      Invalid username or password. Please try again.
-    </p>
-    <p class="auth-notice" th:if="${param.logout}" role="status">
-      You have been signed out securely.
-    </p>
+    <div class="auth-error app-feedback app-feedback--error"
+     th:if="${param.error}"
+     role="alert">
+
+  <span class="app-feedback__icon" aria-hidden="true">!</span>
+
+  <span>Invalid username or password. Please try again.</span>
+</div>
+
+<div class="auth-notice app-feedback app-feedback--info"
+     th:if="${param.logout}"
+     role="status">
+
+  <span class="app-feedback__icon" aria-hidden="true">i</span>
+
+  <span>You have been signed out securely.</span>
+</div>
 
     <form class="auth-form" th:action="@{/login}" method="post">
       <div>
         <label class="form-label" for="username">Username</label>
-        <div class="auth-input-wrap">
+        <div class="input-with-action auth-input-wrap">
           <img class="auth-field-icon" th:src="@{/icons/user-round.svg}" alt="" aria-hidden="true">
           <input class="form-control" id="username" name="username" type="text"
                  autocomplete="username" autocapitalize="none" spellcheck="false"

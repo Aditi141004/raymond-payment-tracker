@@ -232,10 +232,50 @@ The default security fallback for other routes requires authentication but not
 `ROLE_USER`; every future `/api/**` route must receive an explicit role rule
 and service-level authorization rather than relying on that fallback.
 
-Future payment writers must lock the parent bill row with
-`SELECT ... FOR UPDATE`, reject archived bills, and validate the payment
-aggregate in the same transaction. Bill amount reductions and archival use
-this shared lock protocol to prevent races with payment recording.
+## Excel Bill Imports
+
+The authenticated Imports page accepts `.xlsx` workbooks only. Select the
+department, worksheet, header row and Bill Doc, document date, due date and bill
+amount columns. Header aliases are configurable under `app.excel-import` in
+`application.yml`; inspection suggests a mapping, and the user may override it.
+Excel date cells and ISO (`yyyy-MM-dd`), unambiguous day-first (`d/M/yyyy` or
+`d-M-yyyy`) and English month-name (`d-MMM-yyyy`) text dates are supported.
+Ambiguous day/month text dates and formula cells in mapped fields are rejected.
+Bill Doc identifiers must be text or use an explicit zero-padded numeric cell
+format; department codes are entered as text so leading zeros are retained.
+
+Uploads are bounded by servlet multipart limits and configurable workbook,
+archive expansion, worksheet, row, column and preview limits. Staged normalized
+values are retained for review; the original workbook is not stored. Re-upload
+of a staged or completed file for the same department is rejected using its
+SHA-256 hash. Confirmation revalidates bill uniqueness and values in a database
+transaction, inserts only new rows, records audit events, and is safe to retry.
+Changed bills are reported as conflicts and never overwritten. Invalid,
+duplicate or conflicting rows require explicit acknowledgement before eligible
+rows can be imported. Cancellation releases the file for a later upload.
+
+## Payment Management
+
+The authenticated Payments page and `/api/payments` endpoints record full
+payments by default when `amount` is omitted, or partial payments when an
+amount is supplied. Payment amounts are positive `NUMERIC(19,2)` values and
+payment dates must be on or after the bill date and no later than the current
+Asia/Kolkata business date. The authenticated database account is stored as
+the recorder; client-supplied actor IDs are not accepted.
+
+Every payment write locks the parent bill row with `SELECT ... FOR UPDATE`,
+checks the current effective ledger total and inserts in one transaction.
+Bill updates and archival use the same lock protocol. Payment creation requires
+an `Idempotency-Key`; the key and request fingerprint persist with
+the ledger entry so retries return the original result, while key reuse for a
+different request is rejected.
+
+Voiding a payment requires a reason and authenticated actor. It retains the
+original ledger entry and appends an audit event; voiding corrects application
+tracking only and does not reverse or initiate a bank transaction. Voided
+entries remain visible in history but are excluded from bill balances,
+payment statuses, ICD settlement and dashboard aggregates. Bills with any
+recorded payment, including a voided entry, remain ineligible for archival.
 
 To check the database container and its PostgreSQL readiness:
 

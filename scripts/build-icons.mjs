@@ -2,6 +2,8 @@ import { copyFile, mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 const iconNames = [
+  "plus",
+  "indian-rupee",
   "layout-dashboard",
   "files",
   "credit-card",

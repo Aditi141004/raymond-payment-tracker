@@ -28,16 +28,20 @@
             </a>
           </li>
           <li>
-            <span class="nav-link nav-link-disabled" aria-disabled="true">
+            <a class="nav-link" th:classappend="${activeNavigation == 'payments'} ? ' nav-link-active' : ''"
+               th:href="@{/payments}"
+               th:attr="aria-current=${activeNavigation == 'payments'} ? 'page' : null">
               <img class="nav-icon" th:src="@{/icons/credit-card.svg}" alt="" aria-hidden="true">
-              Payments <span class="availability-label">Coming soon</span>
-            </span>
+              Payments
+            </a>
           </li>
           <li>
-            <span class="nav-link nav-link-disabled" aria-disabled="true">
+            <a class="nav-link" th:classappend="${activeNavigation == 'imports'} ? ' nav-link-active' : ''"
+               th:href="@{/imports}"
+               th:attr="aria-current=${activeNavigation == 'imports'} ? 'page' : null">
               <img class="nav-icon" th:src="@{/icons/cloud-upload.svg}" alt="" aria-hidden="true">
-              Upload <span class="availability-label">Coming soon</span>
-            </span>
+              Imports
+            </a>
           </li>
           <li>
             <details class="nav-more" data-dismiss-on-escape>
@@ -46,9 +50,7 @@
                 More
               </summary>
               <div class="more-menu" role="group" aria-label="More options">
-                <span class="more-menu-item" aria-disabled="true">
-                  <span>Payment history</span><span class="availability-label">Coming soon</span>
-                </span>
+                <a class="more-menu-item" th:href="@{/payments}">Payment history</a>
                 <span class="more-menu-item" aria-disabled="true">
                   <span>Notifications</span><span class="availability-label">Coming soon</span>
                 </span>
@@ -99,18 +101,20 @@
         </a>
       </li>
       <li>
-        <span class="mobile-nav-link nav-link-disabled" aria-disabled="true">
+        <a class="mobile-nav-link" th:classappend="${activeNavigation == 'payments'} ? ' nav-link-active' : ''"
+           th:href="@{/payments}"
+           th:attr="aria-current=${activeNavigation == 'payments'} ? 'page' : null">
           <img class="nav-icon" th:src="@{/icons/credit-card.svg}" alt="" aria-hidden="true">
           <span>Payments</span>
-          <span class="availability-label">Soon</span>
-        </span>
+        </a>
       </li>
       <li>
-        <span class="mobile-nav-link nav-link-disabled" aria-disabled="true">
+        <a class="mobile-nav-link" th:classappend="${activeNavigation == 'imports'} ? ' nav-link-active' : ''"
+           th:href="@{/imports}"
+           th:attr="aria-current=${activeNavigation == 'imports'} ? 'page' : null">
           <img class="nav-icon" th:src="@{/icons/cloud-upload.svg}" alt="" aria-hidden="true">
-          <span>Upload</span>
-          <span class="availability-label">Soon</span>
-        </span>
+          <span>Imports</span>
+        </a>
       </li>
       <li>
         <details class="nav-more" data-dismiss-on-escape>
@@ -119,9 +123,7 @@
             <span>More</span>
           </summary>
           <div class="more-menu" role="group" aria-label="More options">
-            <span class="more-menu-item" aria-disabled="true">
-              <span>Payment history</span><span class="availability-label">Coming soon</span>
-            </span>
+            <a class="more-menu-item" th:href="@{/payments}">Payment history</a>
             <span class="more-menu-item" aria-disabled="true">
               <span>Notifications</span><span class="availability-label">Coming soon</span>
             </span>

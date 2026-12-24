@@ -102,6 +102,10 @@ public class BillManagementService {
 		return get(bill.id());
 	}
 
+	public void validateForImport(BillCreateRequest request) {
+		validateRequest(request);
+	}
+
 	@Transactional
 	public BillResponse update(long id, BillUpdateRequest request, Authentication authentication) {
 		validateRequest(request);
@@ -156,8 +160,8 @@ public class BillManagementService {
 				bill.dueDate(),
 				bill.billAmount(),
 				bill.remarks(),
-				item.amountPaid(),
-				item.outstandingAmount(),
+				item.amountPaid().setScale(2),
+				item.outstandingAmount().setScale(2),
 				item.paymentStatus(),
 				item.dueStatus(),
 				icd,

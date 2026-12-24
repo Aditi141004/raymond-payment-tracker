@@ -20,8 +20,10 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.ZoneOffset;
+import com.raymond.payment_tracker.enums.DashboardDateBasis;
 
 import com.raymond.payment_tracker.enums.DueStatus;
 import com.raymond.payment_tracker.enums.PaymentStatus;
@@ -176,15 +178,48 @@ public class BillRepository {
 
 	@Transactional(readOnly = true)
 	public DashboardSnapshot findDashboardSnapshot(LocalDate businessDate) {
-		if (businessDate == null) {
-			throw new IllegalArgumentException("Business date is required.");
-		}
+		return findDashboardSnapshot(
+				businessDate,
+				DashboardDateBasis.DOCUMENT_DATE,
+				null,
+				null);
+	}
+
+@Transactional(readOnly = true)
+public DashboardSnapshot findDashboardSnapshot(
+        LocalDate businessDate,
+        DashboardDateBasis dateBasis,
+        LocalDate from,
+        LocalDate to) {
+
+    if (businessDate == null) {
+        throw new IllegalArgumentException("Business date is required.");
+    }
+
+    if (dateBasis == null) {
+        throw new IllegalArgumentException("Date basis is required.");
+    }
+
+    if (from != null && to != null && from.isAfter(to)) {
+        throw new IllegalArgumentException(
+                "From date cannot be after the to date.");
+    }
+
+    String dateColumn = switch (dateBasis) {
+        case DOCUMENT_DATE -> "doc_date";
+        case DUE_DATE -> "due_date";
+    };
+
+    String dateConditions =
+            (from != null ? " AND " + dateColumn + " >= :fromDate" : "")
+            + (to != null ? " AND " + dateColumn + " <= :toDate" : "");
 
 		String sql = "WITH active_bills AS ("
 				+ "SELECT id, bill_doc, department_code, due_date, bill_amount "
 				+ "FROM bills WHERE archived_at IS NULL"
+				+ dateConditions
 				+ "), payment_totals AS ("
-				+ "SELECT p.bill_id, SUM(p.amount) AS amount_paid "
+				+ "SELECT p.bill_id, " + PaymentLedgerSql.activeAmountSum("p") + " AS amount_paid "
 				+ "FROM payments p JOIN active_bills b ON b.id = p.bill_id GROUP BY p.bill_id"
 				+ "), bill_summaries AS ("
 				+ "SELECT b.*, COALESCE(p.amount_paid, 0::numeric) AS amount_paid, "
@@ -228,9 +263,20 @@ public class BillRepository {
 				+ "ORDER BY p.priority_rank NULLS LAST";
 
 		return safely("Unable to retrieve dashboard summary.", () -> {
-			List<DashboardRow> rows = jdbcClient.sql(sql)
-					.param("businessDate", businessDate)
-					.query((resultSet, rowNumber) -> new DashboardRow(
+
+    var statement = jdbcClient.sql(sql)
+            .param("businessDate", businessDate);
+
+    if (from != null) {
+        statement = statement.param("fromDate", from);
+    }
+
+    if (to != null) {
+        statement = statement.param("toDate", to);
+    }
+
+    List<DashboardRow> rows = statement
+            .query((resultSet, rowNumber) -> new DashboardRow(
 							resultSet.getLong("total_bills"),
 							resultSet.getBigDecimal("total_bill_amount"),
 							resultSet.getBigDecimal("total_amount_paid"),
@@ -308,9 +354,9 @@ public class BillRepository {
 	}
 
 	/**
-	 * Every future payment writer must lock this bill row FOR UPDATE, reject archived bills,
-	 * and validate the aggregate payment total in the same transaction. Reductions and archival
-	 * rely on that shared lock protocol.
+	 * Bill updates and payment mutations serialize through this row lock before changing financial
+	 * state. Payment writes must use {@link #lockForPayment(long)} and validate totals in the same
+	 * transaction; archival and amount reductions rely on this shared protocol.
 	 */
 	@Transactional
 	public Bill update(
@@ -351,6 +397,26 @@ public class BillRepository {
 				.query(BILL_ROW_MAPPER)
 				.optional()
 				.orElseThrow(StaleBillException::new));
+	}
+
+	@Transactional(propagation = Propagation.MANDATORY)
+	public Bill lockForPayment(long id) {
+		requireId(id);
+		return lockBill(id);
+	}
+
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void touchAfterPayment(long id) {
+		requireId(id);
+		int updated = safely("Unable to update bill timestamp.", () -> jdbcClient.sql(
+						"UPDATE bills SET updated_at = GREATEST("
+								+ "CURRENT_TIMESTAMP, updated_at + INTERVAL '1 microsecond') "
+								+ "WHERE id = :id AND archived_at IS NULL")
+				.param("id", id)
+				.update());
+		if (updated != 1) {
+			throw new BillArchivedException();
+		}
 	}
 
 	@Transactional
@@ -435,7 +501,7 @@ public class BillRepository {
 		String sql = "WITH candidate_bills AS (SELECT " + prefixedBillColumns() + " FROM bills b WHERE "
 				+ String.join(" AND ", candidatePredicates)
 				+ "), payment_totals AS ("
-				+ "SELECT p.bill_id, SUM(p.amount) AS amount_paid FROM payments p "
+				+ "SELECT p.bill_id, " + PaymentLedgerSql.activeAmountSum("p") + " AS amount_paid FROM payments p "
 				+ "JOIN candidate_bills cb ON cb.id = p.bill_id GROUP BY p.bill_id"
 				+ "), bill_summaries AS ("
 				+ "SELECT cb.*, COALESCE(pt.amount_paid, 0::numeric) AS amount_paid, "
@@ -466,7 +532,8 @@ public class BillRepository {
 
 	private BigDecimal totalPayments(long billId) {
 		return safely("Unable to verify bill payments.", () -> jdbcClient.sql(
-							"SELECT COALESCE(SUM(amount), 0::numeric) FROM payments WHERE bill_id = :billId")
+							"SELECT COALESCE(" + PaymentLedgerSql.activeAmountSum("payments") + ", 0::numeric) "
+									+ "FROM payments WHERE bill_id = :billId")
 					.param("billId", billId)
 					.query(BigDecimal.class)
 					.single());

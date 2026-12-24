@@ -2,126 +2,94 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org"
       th:replace="~{layouts/base :: layout(~{::dashboardContent})}">
 <body>
-  <th:block th:fragment="dashboardContent">
-    <div class="page-heading">
-      <div>
-        <p class="eyebrow">Overview</p>
-        <h1 class="page-title" th:text="${pageTitle}">Dashboard</h1>
-        <p class="page-subtitle">A current view of bills, outstanding balances and approaching due dates.</p>
-      </div>
-      <a class="btn btn-primary" th:href="@{/bills}">Manage bills</a>
+<th:block th:fragment="dashboardContent">
+
+  <div class="page-heading">
+    <h1 class="page-title" th:text="${pageTitle}">Dashboard</h1>
+  </div>
+
+  <form id="dashboard-filter"
+        class="dashboard-filter"
+        method="get"
+        th:action="@{/dashboard}"
+        th:attr="data-results-url=@{/api/dashboard/results},
+                 data-login-url=@{/login}">
+
+    <div class="dashboard-date-basis">
+      <label class="form-label" for="dashboard-date-basis">
+        Filter by
+      </label>
+
+      <select id="dashboard-date-basis"
+              name="dateBasis"
+              class="form-control">
+
+        <option value="DOCUMENT_DATE"
+                th:selected="${dateBasis.name() == 'DOCUMENT_DATE'}">
+          Document date
+        </option>
+
+        <option value="DUE_DATE"
+                th:selected="${dateBasis.name() == 'DUE_DATE'}">
+          Due date
+        </option>
+
+      </select>
     </div>
 
-    <section aria-labelledby="financial-summary-title">
-      <div class="section-heading">
-        <div>
-          <h2 id="financial-summary-title" class="section-title">Financial summary</h2>
-          <p class="section-hint">Active bills only; archived records are excluded.</p>
-        </div>
-      </div>
-      <div class="summary-grid dashboard-summary-grid">
-        <article class="summary-card">
-          <div class="summary-card-header">
-            <h3 class="summary-label">Total Bill Amount</h3>
-            <span class="summary-icon-wrap" aria-hidden="true">
-              <img class="icon" th:src="@{/icons/receipt-text.svg}" alt="">
-            </span>
-          </div>
-          <strong class="summary-value" th:text="${dashboard.totalBillAmountDisplay}">₹0.00</strong>
-          <span class="summary-note" th:text="|${dashboard.totalBills} active bills|">0 active bills</span>
-        </article>
-        <article class="summary-card">
-          <div class="summary-card-header">
-            <h3 class="summary-label">Total Amount Paid</h3>
-            <span class="summary-icon-wrap" aria-hidden="true">
-              <img class="icon" th:src="@{/icons/circle-dollar-sign.svg}" alt="">
-            </span>
-          </div>
-          <strong class="summary-value" th:text="${dashboard.totalAmountPaidDisplay}">₹0.00</strong>
-          <span class="summary-note">Recorded payments</span>
-        </article>
-        <article class="summary-card">
-          <div class="summary-card-header">
-            <h3 class="summary-label">Outstanding Amount</h3>
-            <span class="summary-icon-wrap" aria-hidden="true">
-              <img class="icon" th:src="@{/icons/wallet-cards.svg}" alt="">
-            </span>
-          </div>
-          <strong class="summary-value" th:text="${dashboard.outstandingAmountDisplay}">₹0.00</strong>
-          <span class="summary-note">Remaining across active bills</span>
-        </article>
-      </div>
-    </section>
+    <div>
+      <label class="form-label" for="dashboard-from">
+        From
+      </label>
 
-    <section class="section-block" aria-labelledby="operations-title">
-      <div class="section-heading">
-        <div>
-          <h2 id="operations-title" class="section-title">Bill activity</h2>
-          <p class="section-hint">Due statuses use the current business date in Asia/Kolkata.</p>
-        </div>
-      </div>
-      <div class="operational-grid dashboard-activity-grid">
-        <article class="operational-card">
-          <span class="operational-label">Total active bills</span>
-          <strong class="operational-value" th:text="${dashboard.totalBills}">0</strong>
-        </article>
-        <article class="operational-card">
-          <span class="operational-label">Upcoming</span>
-          <strong class="operational-value" th:text="${dashboard.upcomingCount}">0</strong>
-        </article>
-        <article class="operational-card">
-          <span class="operational-label">Due today</span>
-          <strong class="operational-value" th:text="${dashboard.dueTodayCount}">0</strong>
-        </article>
-        <article class="operational-card">
-          <span class="operational-label">Overdue</span>
-          <strong class="operational-value" th:text="${dashboard.overdueCount}">0</strong>
-        </article>
-      </div>
-    </section>
+      <input id="dashboard-from"
+             name="from"
+             type="date"
+             class="form-control"
+             min="0001-01-01"
+             max="9999-12-31"
+             th:value="${from}">
+    </div>
 
-    <section class="section-block" aria-labelledby="priority-bills-title">
-      <div class="section-heading">
-        <div>
-          <h2 id="priority-bills-title" class="section-title">Bills needing attention</h2>
-          <p class="section-hint">Overdue, due today and unpaid bills due within the next seven days.</p>
-        </div>
-        <a class="btn btn-secondary" th:href="@{/bills}">View all bills</a>
-      </div>
-      <div id="priority-bills" class="priority-bill-list" th:if="${!#lists.isEmpty(dashboard.priorityBills)}">
-        <article class="priority-bill-card" th:each="bill : ${dashboard.priorityBills}">
-          <div class="priority-bill-main">
-            <p class="priority-bill-doc" th:text="${bill.billDoc}">Bill document</p>
-            <p class="priority-bill-department" th:text="|Department ${bill.departmentCode}|">Department</p>
-          </div>
-          <div class="priority-bill-balance">
-            <span class="priority-bill-label">Outstanding</span>
-            <strong th:text="${bill.outstandingAmountDisplay}">₹0.00</strong>
-          </div>
-          <div class="priority-bill-status">
-            <span class="status-badge"
-                  th:classappend="${bill.dueStatus.name() == 'OVERDUE'} ? ' status-payment-overdue' : (${bill.dueStatus.name() == 'DUE_TODAY'} ? ' status-payment-partial' : ' status-payment-pending')"
-                  th:text="${#strings.replace(bill.dueStatus.name(), '_', ' ')}">Due status</span>
-            <span class="priority-bill-due" th:text="|Due ${bill.dueDate}|">Due date</span>
-          </div>
-          <div class="priority-bill-icd">
-            <span class="priority-bill-label">ICD</span>
-            <span class="status-badge"
-                  th:classappend="${bill.icd <= -15} ? ' icd-status--le-minus-15' : (${bill.icd <= -8} ? ' icd-status--minus-14-to-minus-8' : (${bill.icd <= -4} ? ' icd-status--minus-7-to-minus-4' : (${bill.icd <= -1} ? ' icd-status--minus-3-to-minus-1' : (${bill.icd == 0} ? ' icd-status--zero' : ' icd-status--one-plus'))))"
-                  th:text="${bill.icd}">0</span>
-          </div>
-          <a class="btn btn-secondary priority-bill-open" th:href="@{/bills(search=${bill.billDoc})}"
-             th:aria-label="|Open bill ${bill.billDoc}|">Open</a>
-        </article>
-      </div>
-      <div class="empty-state dashboard-empty-state" th:if="${#lists.isEmpty(dashboard.priorityBills)}">
-        <span class="empty-state-icon" aria-hidden="true">
-          <img class="icon" th:src="@{/icons/files.svg}" alt="">
-        </span>
-        <h3 class="empty-state-title">No bills need attention soon</h3>
-        <p class="empty-state-copy">Overdue bills and unpaid bills due within seven days will appear here.</p>
-      </div>
-    </section>
-  </th:block>
+    <div>
+      <label class="form-label" for="dashboard-to">
+        To
+      </label>
+
+      <input id="dashboard-to"
+             name="to"
+             type="date"
+             class="form-control"
+             min="0001-01-01"
+             max="9999-12-31"
+             th:value="${to}">
+    </div>
+
+    <div class="dashboard-filter-actions">
+
+      <a id="dashboard-reset"
+         class="btn btn-secondary"
+         th:href="@{/dashboard}">
+        Reset
+      </a>
+
+      <button type="submit" class="btn btn-primary">
+        Apply filters
+      </button>
+
+    </div>
+
+  </form>
+
+  <p id="dashboard-filter-status"
+     class="dashboard-filter-status"
+     role="status"
+     aria-live="polite"></p>
+
+  <div th:replace="~{pages/dashboard/results :: results}"></div>
+
+  <script th:src="@{/js/dashboard.js}" defer></script>
+
+</th:block>
 </body>
 </html>

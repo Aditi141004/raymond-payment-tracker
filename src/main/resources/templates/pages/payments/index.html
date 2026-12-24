@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/base :: layout(~{::paymentsContent})}">
+
+<body>
+<th:block th:fragment="paymentsContent">
+
+  <section class="bill-management payment-management"
+           aria-labelledby="payments-page-title">
+
+    <!-- Page heading -->
+
+    <div class="page-heading">
+      <h1 id="payments-page-title" class="page-title">
+        Payments
+      </h1>
+    </div>
+
+    <!-- Floating record payment button -->
+
+    <button id="create-payment"
+            class="btn btn-primary floating-create-button"
+            type="button"
+            aria-label="Record payment"
+            aria-haspopup="dialog"
+            title="Record payment">
+      <img class="icon"
+           th:src="@{/icons/plus.svg}"
+           alt=""
+           aria-hidden="true">
+    </button>
+
+    <!-- Record payment dialog -->
+
+    <dialog id="payment-record-dialog"
+            class="bill-dialog"
+            aria-labelledby="record-payment-title">
+
+      <form id="payment-record-form"
+            class="bill-dialog-form"
+            method="dialog">
+
+        <header class="bill-dialog-header">
+          <h2 id="record-payment-title" class="section-title">
+            Record payment
+          </h2>
+
+          <button class="bill-dialog-close"
+                  type="button"
+                  data-close-record-dialog
+                  aria-label="Close payment form">
+            &times;
+          </button>
+        </header>
+
+        <div class="bill-dialog-body">
+
+          <!-- Bill identification -->
+
+          <fieldset class="bill-fieldset">
+            <legend>Bill identification</legend>
+
+            <div class="payment-bill-lookup">
+
+              <div>
+                <label class="form-label" for="payment-bill-search">
+                  Search Bill Doc
+                </label>
+
+                <input id="payment-bill-search"
+                       class="form-control"
+                       type="search"
+                       maxlength="100"
+                       placeholder="Enter Bill Doc"
+                       autocomplete="off">
+              </div>
+
+              <button id="load-payment-bill"
+                      class="btn btn-secondary"
+                      type="button">
+                Search
+              </button>
+
+            </div>
+
+            <div class="payment-bill-selection">
+
+              <label class="form-label" for="payment-bill-id">
+                Select bill
+              </label>
+
+              <select id="payment-bill-id"
+                      class="form-control"
+                      required
+                      disabled>
+                <option value="">Select a bill</option>
+              </select>
+
+            </div>
+
+            <p id="payment-bill-summary"
+               class="section-hint payment-bill-summary"
+               aria-live="polite">
+              Search for a Bill Doc.
+            </p>
+
+          </fieldset>
+
+          <!-- Payment details -->
+
+          <fieldset class="bill-fieldset">
+            <legend>Payment details</legend>
+
+            <div class="payment-form-grid">
+
+              <div>
+                <label class="form-label" for="payment-amount">
+                  Amount (INR)
+                </label>
+
+                <input id="payment-amount"
+                       class="form-control"
+                       type="number"
+                       min="0.01"
+                       max="99999999999999999.99"
+                       step="0.01"
+                       inputmode="decimal">
+
+                <p class="section-hint">
+                  Leave blank to record the full outstanding balance.
+                </p>
+              </div>
+
+              <div>
+                <label class="form-label" for="payment-date">
+                  Payment date
+                </label>
+
+                <input id="payment-date"
+                       class="form-control"
+                       type="date"
+                       required>
+              </div>
+
+            </div>
+
+            <div>
+              <label class="form-label" for="payment-reference">
+                Reference number (optional)
+              </label>
+
+              <input id="payment-reference"
+                     class="form-control"
+                     maxlength="1000">
+            </div>
+
+          </fieldset>
+
+          <!-- Additional information -->
+
+          <fieldset class="bill-fieldset">
+            <legend>Additional information</legend>
+
+            <label class="form-label" for="payment-remarks">
+              Remarks (optional)
+            </label>
+
+            <textarea id="payment-remarks"
+                      class="form-control"
+                      rows="3"
+                      maxlength="5000"></textarea>
+
+          </fieldset>
+
+          <div id="payment-form-error"
+               class="bill-message bill-message-error"
+               role="alert"
+               hidden></div>
+
+        </div>
+
+        <footer class="bill-dialog-footer">
+
+          <button class="btn btn-secondary"
+                  type="button"
+                  data-close-record-dialog>
+            Cancel
+          </button>
+
+          <button id="submit-payment"
+                  class="btn btn-primary"
+                  type="submit"
+                  disabled>
+            Record payment
+          </button>
+
+        </footer>
+
+      </form>
+    </dialog>
+
+    <!-- Payment history -->
+
+    <section class="section-block"
+             aria-labelledby="payment-history-title">
+
+      <h2 id="payment-history-title" class="section-title">
+        Payment history
+      </h2>
+
+      <!-- Filters outside the table -->
+
+      <form id="payment-history-filter"
+            class="payment-history-filter"
+            role="search"
+            aria-label="Filter payment history">
+
+        <div class="payment-history-search">
+
+          <div>
+            <label class="form-label" for="payment-history-search">
+              Search Bill Doc
+            </label>
+
+            <input id="payment-history-search"
+                   class="form-control"
+                   type="search"
+                   maxlength="100"
+                   placeholder="Enter Bill Doc">
+          </div>
+
+          <button id="search-payment-history-bills"
+                  class="btn btn-secondary"
+                  type="submit">
+            Search
+          </button>
+
+        </div>
+
+        <div>
+          <label class="form-label" for="payment-history-bill-id">
+            Bill
+          </label>
+
+          <select id="payment-history-bill-id"
+                  class="form-control">
+            <option value="">All bills</option>
+          </select>
+        </div>
+
+        <label class="payment-history-voided">
+          <input id="payment-include-voided"
+                 type="checkbox"
+                 checked>
+          <span>Include voided</span>
+        </label>
+
+        <p id="payment-history-search-status"
+           class="section-hint"
+           role="status"></p>
+
+      </form>
+
+      <!-- Error state -->
+
+      <div id="payment-error"
+           class="bill-message bill-message-error"
+           role="alert"
+           hidden></div>
+
+      <!-- Loading state -->
+
+      <div id="payment-loading"
+           class="bill-message"
+           role="status"
+           aria-live="polite"
+           hidden>
+
+        <span class="loading-indicator"
+              aria-hidden="true"></span>
+
+        Loading payments&hellip;
+
+      </div>
+
+      <!-- Empty state -->
+
+      <div id="payment-empty"
+           class="empty-state"
+           aria-live="polite"
+           hidden>
+
+        <span class="empty-state-icon" aria-hidden="true">
+          <img class="icon"
+               th:src="@{/icons/receipt-text.svg}"
+               alt="">
+        </span>
+
+        <h3 class="empty-state-title">
+          No payments found
+        </h3>
+
+        <p class="empty-state-copy">
+          Payments matching your filters will appear here.
+        </p>
+
+      </div>
+
+      <!-- Payment history table -->
+
+      <div id="payment-results" class="bill-panel" hidden>
+
+        <div id="payment-table-region"
+             class="table-scroll"
+             role="region"
+             aria-label="Payment history"
+             tabindex="0"
+             aria-busy="false">
+
+          <table class="data-table">
+
+            <caption class="sr-only">
+              Recorded payment history, including voided entries
+            </caption>
+
+            <thead>
+              <tr>
+                <th scope="col">Payment date</th>
+                <th scope="col">Bill Doc</th>
+                <th scope="col">Department</th>
+                <th scope="col" class="numeric">Amount</th>
+                <th scope="col">Reference</th>
+                <th scope="col">Status</th>
+                <th scope="col">Voiding details</th>
+                <th scope="col">
+                  <span class="sr-only">Actions</span>
+                </th>
+              </tr>
+            </thead>
+
+            <tbody id="payment-rows"></tbody>
+
+          </table>
+
+        </div>
+      </div>
+
+      <!-- Pagination outside the table -->
+
+      <nav id="payment-pagination"
+           class="bill-pagination"
+           aria-label="Payment history pages"
+           hidden>
+
+        <p id="payment-page-summary"
+           class="section-hint"
+           aria-live="polite"></p>
+
+        <div class="bill-pagination-actions">
+
+          <button id="payment-previous"
+                  class="btn btn-secondary"
+                  type="button">
+            Previous
+          </button>
+
+          <button id="payment-next"
+                  class="btn btn-secondary"
+                  type="button">
+            Next
+          </button>
+
+        </div>
+
+      </nav>
+
+    </section>
+  </section>
+
+  <!-- Void payment dialog -->
+
+  <dialog id="payment-void-dialog"
+          class="bill-dialog"
+          aria-labelledby="payment-void-title">
+
+    <form id="payment-void-form"
+          class="bill-dialog-form"
+          method="dialog">
+
+      <header class="bill-dialog-header">
+
+        <div>
+          <h2 id="payment-void-title" class="section-title">
+            Void payment entry
+          </h2>
+
+          <p class="section-hint">
+            This does not reverse a bank transfer.
+          </p>
+        </div>
+
+        <button class="bill-dialog-close"
+                type="button"
+                data-close-payment-dialog
+                aria-label="Close void form">
+          &times;
+        </button>
+
+      </header>
+
+      <div class="bill-dialog-body">
+
+        <label class="form-label" for="payment-void-reason">
+          Reason (required)
+        </label>
+
+        <textarea id="payment-void-reason"
+                  class="form-control"
+                  maxlength="2000"
+                  required></textarea>
+
+        <div id="payment-void-error"
+             class="bill-message bill-message-error"
+             role="alert"
+             hidden></div>
+
+      </div>
+
+      <footer class="bill-dialog-footer">
+
+        <button class="btn btn-secondary"
+                type="button"
+                data-close-payment-dialog>
+          Cancel
+        </button>
+
+        <button id="confirm-payment-void"
+                class="btn btn-danger"
+                type="submit">
+          Void entry
+        </button>
+
+      </footer>
+
+    </form>
+
+  </dialog>
+
+  <script th:src="@{/js/payments.js}" defer></script>
+
+</th:block>
+</body>
+</html>

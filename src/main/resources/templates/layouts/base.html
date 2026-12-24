@@ -18,7 +18,9 @@
   <a class="skip-link" href="#main-content">Skip to main content</a>
   <div th:replace="~{fragments/navbar :: desktopNavigation}"></div>
   <main id="main-content" class="page-shell main-content">
-    <div th:replace="~{fragments/breadcrumbs :: breadcrumbs(${breadcrumbs})}"></div>
+    <th:block th:if="${breadcrumbs != null and !#lists.isEmpty(breadcrumbs)}">
+      <div th:replace="~{fragments/breadcrumbs :: breadcrumbs(${breadcrumbs})}"></div>
+    </th:block>
     <th:block th:replace="${content}"></th:block>
   </main>
   <div th:replace="~{fragments/navbar :: mobileNavigation}"></div>

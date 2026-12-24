@@ -5,13 +5,20 @@
   <th:block th:fragment="billsContent">
     <section class="bill-management" aria-labelledby="bills-page-title">
       <div class="page-heading">
-        <div>
-          <p class="eyebrow">Financial records</p>
-          <h1 id="bills-page-title" class="page-title">Bills</h1>
-          <p class="page-subtitle">Search, review and manage bill records across departments.</p>
-        </div>
-        <button id="create-bill" class="btn btn-primary" type="button">Create bill</button>
+        <h1 id="bills-page-title" class="page-title">Bills</h1>
       </div>
+
+      <button id="create-bill"
+              class="btn btn-primary floating-create-button"
+              type="button"
+              aria-label="Create bill"
+              aria-haspopup="dialog"
+              title="Create bill">
+        <img class="icon"
+            th:src="@{/icons/plus.svg}"
+            alt=""
+            aria-hidden="true">
+      </button>
 
       <details class="icd-legend">
         <summary>ICD status scale</summary>
@@ -93,11 +100,40 @@
         </form>
       </details>
 
-      <div class="bill-action-legend" role="group" aria-label="Bill row actions">
-        <span><img class="icon" th:src="@{/icons/eye.svg}" alt="" aria-hidden="true"> Details</span>
-        <span><img class="icon" th:src="@{/icons/pencil.svg}" alt="" aria-hidden="true"> Edit</span>
-        <span><img class="icon" th:src="@{/icons/archive.svg}" alt="" aria-hidden="true"> Archive</span>
-        <span><img class="icon" th:src="@{/icons/archive-restore.svg}" alt="" aria-hidden="true"> Restore</span>
+      <div class="bill-action-legend"
+          role="group"
+          aria-label="Bill row actions">
+
+        <span>
+          <img class="icon" th:src="@{/icons/eye.svg}"
+              alt="" aria-hidden="true">
+          Details
+        </span>
+
+        <span>
+          <img class="icon" th:src="@{/icons/pencil.svg}"
+              alt="" aria-hidden="true">
+          Edit
+        </span>
+
+        <span>
+          <img class="icon" th:src="@{/icons/indian-rupee.svg}"
+              alt="" aria-hidden="true">
+          Record payment
+        </span>
+
+        <span>
+          <img class="icon" th:src="@{/icons/archive.svg}"
+              alt="" aria-hidden="true">
+          Archive
+        </span>
+
+        <span>
+          <img class="icon" th:src="@{/icons/archive-restore.svg}"
+              alt="" aria-hidden="true">
+          Restore
+        </span>
+
       </div>
 
       <div id="bill-error" class="bill-message bill-message-error" role="alert" hidden></div>
@@ -221,6 +257,45 @@
         </div>
         <footer id="bill-details-actions" class="bill-dialog-footer"></footer>
       </div>
+    </dialog>
+
+    <dialog id="bill-payment-dialog" class="bill-dialog" aria-labelledby="bill-payment-title"
+            aria-describedby="bill-payment-caption">
+      <form id="bill-payment-form" class="bill-dialog-form" method="dialog">
+        <header class="bill-dialog-header">
+          <div>
+            <p class="eyebrow">Payment entry</p>
+            <h2 id="bill-payment-title" class="section-title">Record payment</h2>
+            <p id="bill-payment-caption" class="section-hint">The amount is prefilled with the current outstanding balance. Reduce it to record a partial payment.</p>
+          </div>
+          <button class="bill-dialog-close" type="button" data-close-dialog aria-label="Close payment form">×</button>
+        </header>
+        <div class="bill-dialog-body">
+          <p id="bill-payment-summary" class="section-hint"></p>
+          <label>
+            <span class="form-label">Amount (INR)</span>
+            <input id="bill-payment-amount" class="form-control" type="number" min="0.01"
+                   max="99999999999999999.99" step="0.01" inputmode="decimal" required>
+          </label>
+          <label>
+            <span class="form-label">Payment date</span>
+            <input id="bill-payment-date" class="form-control" type="date" required>
+          </label>
+          <label>
+            <span class="form-label">Reference number <span class="section-hint">(optional)</span></span>
+            <input id="bill-payment-reference" class="form-control" maxlength="1000">
+          </label>
+          <label>
+            <span class="form-label">Remarks <span class="section-hint">(optional)</span></span>
+            <textarea id="bill-payment-remarks" class="form-control bill-remarks" maxlength="5000"></textarea>
+          </label>
+          <div id="bill-payment-error" class="bill-message bill-message-error" role="alert" hidden></div>
+        </div>
+        <footer class="bill-dialog-footer">
+          <button class="btn btn-secondary" type="button" data-close-dialog>Cancel</button>
+          <button id="submit-bill-payment" class="btn btn-primary" type="submit">Record payment</button>
+        </footer>
+      </form>
     </dialog>
 
     <script th:src="@{/js/bills.js}" defer></script>
