@@ -14,11 +14,16 @@
     rowPages: 0,
     currentHasIssues: false,
     busy: false,
+    inspecting: false,
   };
   const controllers = { history: null, details: null, inspect: null };
   const csrfInput = document.querySelector('#logout-form input[name="_csrf"]');
   const csrfToken = csrfInput instanceof HTMLInputElement ? csrfInput.value : "";
   const elements = {
+    create: document.getElementById("create-import"),
+    uploadDialog: document.getElementById("import-upload-dialog"),
+    uploadMessage: document.getElementById("import-upload-message"),
+    uploadError: document.getElementById("import-upload-error"),
     file: document.getElementById("import-file"),
     department: document.getElementById("import-department"),
     inspect: document.getElementById("inspect-workbook"),
@@ -77,23 +82,43 @@
     return response.json();
   }
 
-  function showError(message) {
-    elements.error.textContent = message;
-    elements.error.hidden = false;
-    elements.message.hidden = true;
+  function feedbackElements(area) {
+    if (area === "upload") {
+      return {
+        error: elements.uploadError,
+        message: elements.uploadMessage
+      };
+    }
+
+    return {
+      error: elements.error,
+      message: elements.message
+    };
   }
 
-  function showMessage(message) {
-    elements.message.textContent = message;
-    elements.message.hidden = false;
-    elements.error.hidden = true;
+  function showError(message, area = "page") {
+    const feedback = feedbackElements(area);
+
+    feedback.error.textContent = message;
+    feedback.error.hidden = false;
+    feedback.message.hidden = true;
   }
 
-  function clearMessages() {
-    elements.message.textContent = "";
-    elements.message.hidden = true;
-    elements.error.textContent = "";
-    elements.error.hidden = true;
+  function showMessage(message, area = "page") {
+    const feedback = feedbackElements(area);
+
+    feedback.message.textContent = message;
+    feedback.message.hidden = false;
+    feedback.error.hidden = true;
+  }
+
+  function clearMessages(area = "page") {
+    const feedback = feedbackElements(area);
+
+    feedback.message.textContent = "";
+    feedback.message.hidden = true;
+    feedback.error.textContent = "";
+    feedback.error.hidden = true;
   }
 
   function appendOption(select, value, label) {
@@ -142,7 +167,7 @@
 
   function updateStageAvailability() {
     const selected = elements.columns.map((select) => select.value);
-    elements.stage.disabled = state.busy
+    elements.stage.disabled = state.busy || state.inspecting
       || !elements.file.files?.length
       || !elements.department.value.trim()
       || !elements.worksheet.value
@@ -152,33 +177,79 @@
   }
 
   async function inspectWorkbook() {
-    clearMessages();
-    if (!elements.file.files?.length) {
-      showError("Choose an .xlsx workbook first.");
-      return;
-    }
-    if (controllers.inspect) controllers.inspect.abort();
+    if (state.busy || state.inspecting) return;
+
+    clearMessages("upload");
+
+    if (!form.reportValidity()) return;
+
+    controllers.inspect?.abort();
     controllers.inspect = new AbortController();
+
+    const controller = controllers.inspect;
+
     const data = new FormData();
     data.append("file", elements.file.files[0]);
+
+    state.inspecting = true;
+    state.worksheets = [];
+
+    elements.inspection.hidden = true;
     elements.inspect.disabled = true;
+    elements.file.disabled = true;
+    elements.inspect.textContent = "Inspecting...";
+
+    updateStageAvailability();
+
     try {
       const response = await request(
         "/api/excel-imports/inspect",
         { method: "POST", body: data },
-        controllers.inspect.signal,
+        controller.signal
       );
+
+      if (controller.signal.aborted) return;
+
       state.worksheets = response.worksheets || [];
       elements.worksheet.replaceChildren();
-      for (const worksheet of state.worksheets) appendOption(elements.worksheet, worksheet.name, worksheet.name);
-      elements.inspection.hidden = state.worksheets.length === 0;
-      if (state.worksheets.length > 0) populateHeaderRows();
-      if (state.worksheets.length === 0) showError("No worksheets were found in this workbook.");
-      else showMessage("Select a worksheet, header row, and the four required columns.");
+
+      for (const worksheet of state.worksheets) {
+        appendOption(
+          elements.worksheet,
+          worksheet.name,
+          worksheet.name
+        );
+      }
+
+      elements.inspection.hidden =
+        state.worksheets.length === 0;
+
+      if (state.worksheets.length > 0) {
+        populateHeaderRows();
+
+        showMessage(
+          "Review the worksheet, header row and column mapping.",
+          "upload"
+        );
+      } else {
+        showError(
+          "No worksheets were found in this workbook.",
+          "upload"
+        );
+      }
+
     } catch (error) {
-      if (error.name !== "AbortError") showError(error.message);
+      if (!controller.signal.aborted) {
+        showError(error.message, "upload");
+      }
     } finally {
+      state.inspecting = false;
+
       elements.inspect.disabled = false;
+      elements.file.disabled = false;
+      elements.inspect.textContent = "Inspect workbook";
+
+      updateStageAvailability();
     }
   }
 
@@ -291,14 +362,23 @@
   }
 
   async function stageWorkbook() {
-    clearMessages();
-    if (state.busy) return;
-    const file = elements.file.files?.[0];
-    if (!file) {
-      showError("Choose an .xlsx workbook first.");
+    if (state.busy || state.inspecting) return;
+
+    clearMessages("upload");
+
+    if (!form.reportValidity() || elements.stage.disabled) {
       return;
     }
+
+    const file = elements.file.files?.[0];
+
+    if (!file) {
+      showError("Choose an .xlsx workbook first.", "upload");
+      return;
+    }
+
     const data = new FormData();
+
     data.append("file", file);
     data.append("departmentCode", elements.department.value);
     data.append("worksheetName", elements.worksheet.value);
@@ -307,20 +387,73 @@
     data.append("docDateColumn", elements.columns[1].value);
     data.append("dueDateColumn", elements.columns[2].value);
     data.append("billAmountColumn", elements.columns[3].value);
+
+    const controls = Array.from(
+      form.querySelectorAll("input, select, button")
+    );
+
+    const previousDisabledStates =
+      controls.map(control => control.disabled);
+
     state.busy = true;
-    elements.stage.disabled = true;
-    elements.inspect.disabled = true;
+
+    controls.forEach(control => {
+      control.disabled = true;
+    });
+
+    elements.stage.textContent = "Staging...";
+
     try {
-      const details = await request("/api/excel-imports", { method: "POST", body: data });
+      const details = await request(
+        "/api/excel-imports",
+        { method: "POST", body: data }
+      );
+
       renderDetails(details);
-      showMessage("Workbook staged for review. No bills are written until confirmation.");
-      elements.file.value = "";
+
+      form.reset();
+      state.worksheets = [];
+
+      elements.inspection.hidden = true;
+      elements.worksheet.replaceChildren();
+      elements.headerRow.replaceChildren();
+
+      elements.columns.forEach(select => {
+        select.replaceChildren();
+      });
+
+      clearMessages("upload");
+      elements.uploadDialog.close();
+
+      showMessage(
+        "Workbook staged for review. No bills are written until confirmation."
+      );
+
+      window.showToast?.(
+        "success",
+        "Workbook staged successfully."
+      );
+
+      elements.detailSection.scrollIntoView({
+        block: "start"
+      });
+
+      document.getElementById("import-detail-title")
+        .focus({ preventScroll: true });
+
       await loadHistory(0);
+
     } catch (error) {
-      showError(error.message);
+      showError(error.message, "upload");
     } finally {
       state.busy = false;
-      elements.inspect.disabled = false;
+
+      controls.forEach((control, index) => {
+        control.disabled = previousDisabledStates[index];
+      });
+
+      elements.stage.textContent = "Stage for review";
+
       updateStageAvailability();
     }
   }
@@ -350,6 +483,36 @@
     }
   }
 
+  elements.create.addEventListener("click", () => {
+    if (!state.busy) {
+      elements.uploadDialog.showModal();
+    }
+  });
+
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+  });
+
+  elements.uploadDialog
+    .querySelectorAll("[data-close-import-dialog]")
+    .forEach(button => {
+      button.addEventListener("click", () => {
+        if (!state.busy && !state.inspecting) {
+          elements.uploadDialog.close();
+        }
+      });
+    });
+
+  elements.uploadDialog.addEventListener("cancel", event => {
+    if (state.busy || state.inspecting) {
+      event.preventDefault();
+    }
+  });
+
+  elements.uploadDialog.addEventListener("close", () => {
+    elements.create.focus({ preventScroll: true });
+  });
+
   elements.inspect.addEventListener("click", inspectWorkbook);
   elements.stage.addEventListener("click", stageWorkbook);
   elements.worksheet.addEventListener("change", populateHeaderRows);
@@ -363,7 +526,7 @@
     elements.worksheet.replaceChildren();
     elements.headerRow.replaceChildren();
     elements.columns.forEach((select) => select.replaceChildren());
-    clearMessages();
+    clearMessages("upload");
     updateStageAvailability();
   });
   elements.historyPrevious.addEventListener("click", () => loadHistory(Math.max(0, state.historyPage - 1)));

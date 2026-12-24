@@ -15,7 +15,12 @@
   let listAbortController = null;
   let billAbortController = null;
 
+  let historySearchAbortController = null;
+
   const elements = {
+    billSearch: document.getElementById("payment-bill-search"),
+    create: document.getElementById("create-payment"),
+    recordDialog: document.getElementById("payment-record-dialog"),
     billId: document.getElementById("payment-bill-id"),
     loadBill: document.getElementById("load-payment-bill"),
     billSummary: document.getElementById("payment-bill-summary"),
@@ -42,6 +47,10 @@
     voidReason: document.getElementById("payment-void-reason"),
     voidError: document.getElementById("payment-void-error"),
     voidSubmit: document.getElementById("confirm-payment-void"),
+    historySearch: document.getElementById("payment-history-search"),
+    historySearchButton: document.getElementById("search-payment-history-bills"),
+    historySearchStatus: document.getElementById("payment-history-search-status"),
+    results: document.getElementById("payment-results"),
   };
 
   const csrfInput = document.querySelector('#logout-form input[name="_csrf"]');
@@ -121,43 +130,280 @@
     return `${negative ? "−" : ""}₹${grouped}.${fraction.padEnd(2, "0").slice(0, 2)}`;
   }
 
-  async function loadBill() {
-    const id = elements.billId.value.trim();
-    if (!/^[1-9]\d*$/.test(id)) {
-      showError(elements.formError, "Enter a valid bill ID.");
-      return;
-    }
+  function clearLoadedBill() {
     billAbortController?.abort();
-    billAbortController = new AbortController();
-    const controller = billAbortController;
+    billAbortController = null;
+
+    state.bill = null;
+    state.loadingBill = false;
+
+    elements.loadBill.disabled = false;
+    elements.submit.disabled = true;
+
+    elements.amount.value = "";
+    elements.amount.max = "99999999999999999.99";
+
+    hideError(elements.formError);
+  }
+
+  function resetBillOptions() {
+    clearLoadedBill();
+
+    elements.billId.replaceChildren(
+      new Option("Select a bill", "")
+    );
+
+    elements.billId.disabled = true;
+    elements.billSummary.textContent =
+      "Search for a Bill Doc.";
+  }
+
+  async function searchBills() {
+    if (state.submitting) return;
+
+    const search = elements.billSearch.value.trim();
+
+    resetBillOptions();
+
+    const controller = new AbortController();
+    billAbortController = controller;
+
     state.loadingBill = true;
     elements.loadBill.disabled = true;
-    elements.submit.disabled = true;
-    hideError(elements.formError);
+    elements.billSummary.textContent = "Searching bills...";
+
     try {
-      const bill = await apiRequest(`/api/bills/${encodeURIComponent(id)}`, { signal: controller.signal });
+      const statuses = ["UNPAID", "PARTIALLY_PAID"];
+
+      const pages = await Promise.all(
+        statuses.map(paymentStatus => {
+          const query = new URLSearchParams({
+            search,
+            paymentStatus,
+            includeArchived: "false",
+            page: "0",
+            size: "25",
+            sortColumn: "billDoc",
+            sortDirection: "ASC"
+          });
+
+          return apiRequest(`/api/bills?${query.toString()}`, {
+            signal: controller.signal
+          });
+        })
+      );
+
       if (controller.signal.aborted) return;
-      state.bill = bill;
-      if (bill.archivedAt || bill.paymentStatus === "PAID") {
-        elements.billSummary.textContent = `Bill ${bill.billDoc} cannot receive a payment.`;
-        state.bill = null;
-        return;
+
+      const uniqueBills = new Map();
+
+      for (const page of pages) {
+        for (const bill of page.items) {
+          uniqueBills.set(String(bill.id), bill);
+        }
       }
-      elements.amount.value = bill.outstandingAmount;
-      elements.amount.max = bill.outstandingAmount;
-      elements.billSummary.textContent =
-        `${bill.billDoc} · Department ${bill.departmentCode} · Outstanding ${formatInr(bill.outstandingAmount)}`;
-      elements.submit.disabled = false;
+
+      const bills = Array.from(uniqueBills.values())
+        .sort((a, b) => a.billDoc.localeCompare(b.billDoc));
+
+      for (const bill of bills) {
+        elements.billId.add(new Option(
+          `${bill.billDoc} — ${bill.departmentCode} — ${formatInr(bill.outstandingAmount)}`,
+          String(bill.id)
+        ));
+      }
+
+      elements.billId.disabled = bills.length === 0;
+
+      if (bills.length === 0) {
+        elements.billSummary.textContent =
+          "No eligible outstanding bills found.";
+      } else if (pages.some(page => page.totalPages > 1)) {
+        elements.billSummary.textContent =
+          "Select a bill, or refine your search for more precise results.";
+      } else {
+        elements.billSummary.textContent =
+          "Select the bill you want to pay.";
+      }
+
     } catch (error) {
-      if (error.name !== "AbortError" && !controller.signal.aborted) {
-        state.bill = null;
-        elements.billSummary.textContent = "Bill could not be loaded.";
-        showError(elements.formError, error.message || "Bill could not be loaded.");
+      if (!controller.signal.aborted) {
+        elements.billSummary.textContent =
+          "Bill search could not be completed.";
+
+        showError(elements.formError, error.message);
       }
     } finally {
       if (!controller.signal.aborted) {
         state.loadingBill = false;
         elements.loadBill.disabled = false;
+      }
+    }
+  }
+
+  async function loadBill() {
+    if (state.submitting) return;
+
+    clearLoadedBill();
+
+    const id = elements.billId.value.trim();
+
+    if (!/^[1-9]\d*$/.test(id)) {
+      elements.billSummary.textContent =
+        "Select a bill before recording payment.";
+      return;
+    }
+
+    const controller = new AbortController();
+    billAbortController = controller;
+
+    state.loadingBill = true;
+    elements.loadBill.disabled = true;
+    elements.billSummary.textContent =
+      "Loading selected bill...";
+
+    try {
+      const bill = await apiRequest(
+        `/api/bills/${encodeURIComponent(id)}`,
+        { signal: controller.signal }
+      );
+
+      if (controller.signal.aborted) return;
+
+      if (
+        bill.archivedAt ||
+        !["UNPAID", "PARTIALLY_PAID"].includes(bill.paymentStatus)
+      ) {
+        elements.billSummary.textContent =
+          `Bill ${bill.billDoc} cannot receive a payment.`;
+
+        return;
+      }
+
+      state.bill = bill;
+
+      elements.amount.value = bill.outstandingAmount;
+      elements.amount.max = bill.outstandingAmount;
+
+      elements.billId.selectedOptions[0].textContent =
+        `${bill.billDoc} — ${bill.departmentCode} — ${formatInr(bill.outstandingAmount)}`;
+
+      if (!elements.billSearch.value) {
+        elements.billSearch.value = bill.billDoc;
+      }
+
+      elements.billSummary.textContent =
+        `${bill.billDoc} · Department ${bill.departmentCode} · Outstanding ${formatInr(bill.outstandingAmount)}`;
+
+      elements.submit.disabled = false;
+
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        state.bill = null;
+
+        elements.billSummary.textContent =
+          "Bill could not be loaded.";
+
+        showError(elements.formError, error.message);
+      }
+    } finally {
+      if (!controller.signal.aborted) {
+        state.loadingBill = false;
+        elements.loadBill.disabled = false;
+      }
+    }
+  }
+
+  async function searchPaymentHistoryBills() {
+    historySearchAbortController?.abort();
+
+    const search = elements.historySearch.value.trim();
+
+    if (!search) {
+      elements.historyBillId.replaceChildren(
+        new Option("All bills", "")
+      );
+
+      elements.historySearchStatus.textContent = "";
+      elements.historySearchButton.disabled = false;
+
+      state.page = 0;
+      await loadPayments();
+      return;
+    }
+
+    const controller = new AbortController();
+    historySearchAbortController = controller;
+
+    elements.historySearchButton.disabled = true;
+    elements.historySearchStatus.textContent =
+      "Searching bills...";
+
+    try {
+      const query = new URLSearchParams({
+        search,
+        includeArchived: "true",
+        page: "0",
+        size: "25",
+        sortColumn: "billDoc",
+        sortDirection: "ASC"
+      });
+
+      const page = await apiRequest(
+        `/api/bills?${query.toString()}`,
+        { signal: controller.signal }
+      );
+
+      if (controller.signal.aborted) return;
+
+      const selectedId = elements.historyBillId.value;
+      const selectedLabel =
+        elements.historyBillId.selectedOptions[0]?.textContent;
+
+      elements.historyBillId.replaceChildren(
+        new Option("All bills", "")
+      );
+
+      for (const bill of page.items) {
+        elements.historyBillId.add(new Option(
+          `${bill.billDoc} — ${bill.departmentCode}`,
+          String(bill.id)
+        ));
+      }
+
+      const selectionExists = Array.from(
+        elements.historyBillId.options
+      ).some(option => option.value === selectedId);
+
+      if (selectedId && !selectionExists) {
+        elements.historyBillId.add(
+          new Option(selectedLabel, selectedId)
+        );
+      }
+
+      elements.historyBillId.value = selectedId;
+
+      if (page.items.length === 0) {
+        elements.historySearchStatus.textContent =
+          "No matching bills found.";
+      } else if (page.totalPages > 1) {
+        elements.historySearchStatus.textContent =
+          "Select a bill or refine your search.";
+      } else {
+        elements.historySearchStatus.textContent =
+          "Select a bill to view its payment history.";
+      }
+
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        elements.historySearchStatus.textContent =
+          "Bill search failed.";
+
+        window.showToast?.("error", error.message);
+      }
+    } finally {
+      if (!controller.signal.aborted) {
+        elements.historySearchButton.disabled = false;
       }
     }
   }
@@ -208,6 +454,10 @@
       renderPayments(page);
     } catch (error) {
       if (error.name !== "AbortError" && !controller.signal.aborted) {
+        elements.rows.replaceChildren();
+        elements.results.hidden = true;
+        elements.pagination.hidden = true;
+        elements.empty.hidden = true;
         showError(elements.error, error.message || "Payment history could not be loaded.");
       }
     } finally {
@@ -253,6 +503,7 @@
       elements.rows.append(row);
     }
     const hasItems = page.totalElements > 0;
+    elements.results.hidden = !hasItems;
     elements.empty.hidden = hasItems;
     elements.tableRegion.hidden = !hasItems;
     elements.pagination.hidden = !hasItems;
@@ -293,31 +544,94 @@
 
   async function submitPayment(event) {
     event.preventDefault();
-    if (state.submitting || !recordForm.reportValidity()) return;
-    if (!state.bill || String(state.bill.id) !== elements.billId.value.trim()) {
-      showError(elements.formError, "Load the bill details before recording a payment.");
+
+    if (
+      state.submitting ||
+      state.loadingBill ||
+      !recordForm.reportValidity()
+    ) {
       return;
     }
+
+    if (
+      !state.bill ||
+      String(state.bill.id) !== elements.billId.value.trim()
+    ) {
+      showError(
+        elements.formError,
+        "Load the bill details before recording a payment."
+      );
+      return;
+    }
+
     state.submitting = true;
-    elements.submit.disabled = true;
     hideError(elements.formError);
-    const payload = paymentPayload();
-    const payloadText = JSON.stringify(payload);
-    const idempotencyKey = getIdempotencyKey(payloadText);
+
+    const controls =
+      Array.from(recordForm.querySelectorAll(
+        "input, textarea, select, button"
+      ));
+
+    const previousDisabledStates =
+      controls.map(control => control.disabled);
+
+    controls.forEach(control => {
+      control.disabled = true;
+    });
+
+    elements.submit.textContent = "Recording...";
+
+    let recorded = false;
+
     try {
+      const payload = paymentPayload();
+      const payloadText = JSON.stringify(payload);
+      const idempotencyKey = getIdempotencyKey(payloadText);
+
       await apiRequest("/api/payments", {
         method: "POST",
-        headers: { "Idempotency-Key": idempotencyKey },
-        body: payloadText,
+        headers: {
+          "Idempotency-Key": idempotencyKey
+        },
+        body: payloadText
       });
-      sessionStorage.removeItem("payment-pending-idempotency");
-      await loadPayments();
-      await loadBill();
+
+      recorded = true;
+
+      sessionStorage.removeItem(
+        "payment-pending-idempotency"
+      );
+
     } catch (error) {
-      showError(elements.formError, error.message || "The payment could not be recorded.");
+      if (!recorded) {
+        showError(
+          elements.formError,
+          error.message || "The payment could not be recorded."
+        );
+      }
     } finally {
       state.submitting = false;
-      elements.submit.disabled = !state.bill;
+
+      controls.forEach((control, index) => {
+        control.disabled = previousDisabledStates[index];
+      });
+
+      elements.submit.textContent = "Record payment";
+    }
+
+    if (recorded) {
+      recordForm.reset();
+      resetBillOptions();
+
+      elements.date.value = todayInBusinessZone();
+      elements.recordDialog.close();
+
+      window.showToast?.(
+        "success",
+        "Payment recorded successfully."
+      );
+
+      await loadPayments();
     }
   }
 
@@ -356,24 +670,95 @@
   const parameters = new URLSearchParams(window.location.search);
   const initialBillId = parameters.get("billId");
   if (initialBillId && /^[1-9]\d*$/.test(initialBillId)) {
-    elements.billId.value = initialBillId;
-    elements.historyBillId.value = initialBillId;
+    elements.billId.add(
+      new Option("Loading bill...", initialBillId, true, true)
+    );
+
+    elements.billId.disabled = false;
+    const historyOption = new Option(
+      "Selected bill", initialBillId, true, true
+    );
+
+    elements.historyBillId.add(historyOption);
+
+    apiRequest(`/api/bills/${encodeURIComponent(initialBillId)}`)
+      .then(bill => {
+        historyOption.textContent =
+          `${bill.billDoc} — ${bill.departmentCode}`;
+      })
+      .catch(() => {
+        historyOption.textContent = "Selected bill";
+      });
+
     loadBill();
   }
   elements.includeVoided.checked = parameters.get("includeVoided") !== "false";
   state.page = Math.max(0, Number.parseInt(parameters.get("page") || "0", 10) || 0);
 
-  elements.loadBill.addEventListener("click", loadBill);
-  elements.billId.addEventListener("change", () => {
-    if (state.bill && String(state.bill.id) !== elements.billId.value.trim()) {
-      state.bill = null;
-      elements.billSummary.textContent = "Load the selected bill before recording payment.";
-      elements.submit.disabled = true;
+  elements.create.addEventListener("click", () => {
+    elements.recordDialog.showModal();
+
+    if (!state.bill && !state.loadingBill) {
+      searchBills();
     }
   });
+
+  elements.recordDialog
+    .querySelectorAll("[data-close-record-dialog]")
+    .forEach(button => {
+      button.addEventListener("click", () => {
+        if (!state.submitting) {
+          elements.recordDialog.close();
+        }
+      });
+    });
+
+  elements.recordDialog.addEventListener("cancel", (event) => {
+    if (state.submitting) {
+      event.preventDefault();
+    }
+  });
+
+  elements.recordDialog.addEventListener("close", () => {
+    elements.create.focus({ preventScroll: true });
+  });
+
+  elements.loadBill.addEventListener("click", searchBills);
+
+  elements.billSearch.addEventListener("input", () => {
+    resetBillOptions();
+
+    if (!elements.billSearch.value.trim()) {
+      searchBills();
+    }
+  });
+
+  elements.billSearch.addEventListener("keydown", event => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      searchBills();
+    }
+  });
+
+  elements.billId.addEventListener("change", loadBill);
   recordForm.addEventListener("submit", submitPayment);
-  elements.historyForm.addEventListener("submit", (event) => {
+  elements.historyForm.addEventListener("submit", event => {
     event.preventDefault();
+    searchPaymentHistoryBills();
+  });
+
+  elements.historySearch.addEventListener("input", () => {
+    historySearchAbortController?.abort();
+    elements.historySearchButton.disabled = false;
+    elements.historySearchStatus.textContent = "";
+  });
+
+  elements.historyBillId.addEventListener("change", () => {
+    state.page = 0;
+    loadPayments();
+  });
+
+  elements.includeVoided.addEventListener("change", () => {
     state.page = 0;
     loadPayments();
   });

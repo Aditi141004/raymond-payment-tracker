@@ -201,5 +201,64 @@ if ("serviceWorker" in navigator) {
     }
   });
 }
+window.showToast = function (type, message) {
+    const host = document.getElementById("app-feedback-toasts");
+
+    if (!host) return;
+
+    const icons = {
+        success: "✓",
+        error: "!",
+        warning: "!",
+        info: "i"
+    };
+
+    const validType = Object.hasOwn(icons, type) ? type : "info";
+
+    const toast = document.createElement("div");
+    toast.className =
+        `app-feedback app-feedback--${validType} feedback-toast`;
+
+    const icon = document.createElement("span");
+    icon.className = "app-feedback__icon";
+    icon.setAttribute("aria-hidden", "true");
+    icon.textContent = icons[validType];
+
+    const text = document.createElement("span");
+    text.className = "feedback-toast__message";
+    text.textContent = String(message);
+
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "feedback-toast__close";
+    close.setAttribute("aria-label", "Dismiss notification");
+    close.textContent = "×";
+
+    let timer;
+
+    function dismiss() {
+        clearTimeout(timer);
+        toast.remove();
+    }
+
+    function scheduleDismissal() {
+        clearTimeout(timer);
+
+        if (validType === "success" || validType === "info") {
+            timer = setTimeout(dismiss, 6000);
+        }
+    }
+
+    close.addEventListener("click", dismiss);
+    toast.addEventListener("mouseenter", () => clearTimeout(timer));
+    toast.addEventListener("mouseleave", scheduleDismissal);
+    toast.addEventListener("focusin", () => clearTimeout(timer));
+    toast.addEventListener("focusout", scheduleDismissal);
+
+    toast.append(icon, text, close);
+    host.append(toast);
+
+    scheduleDismissal();
+};
 
 updateInstallOptions();

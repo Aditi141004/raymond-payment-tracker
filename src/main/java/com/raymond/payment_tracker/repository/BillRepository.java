@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.ZoneOffset;
+import com.raymond.payment_tracker.enums.DashboardDateBasis;
 
 import com.raymond.payment_tracker.enums.DueStatus;
 import com.raymond.payment_tracker.enums.PaymentStatus;
@@ -177,13 +178,46 @@ public class BillRepository {
 
 	@Transactional(readOnly = true)
 	public DashboardSnapshot findDashboardSnapshot(LocalDate businessDate) {
-		if (businessDate == null) {
-			throw new IllegalArgumentException("Business date is required.");
-		}
+		return findDashboardSnapshot(
+				businessDate,
+				DashboardDateBasis.DOCUMENT_DATE,
+				null,
+				null);
+	}
+
+@Transactional(readOnly = true)
+public DashboardSnapshot findDashboardSnapshot(
+        LocalDate businessDate,
+        DashboardDateBasis dateBasis,
+        LocalDate from,
+        LocalDate to) {
+
+    if (businessDate == null) {
+        throw new IllegalArgumentException("Business date is required.");
+    }
+
+    if (dateBasis == null) {
+        throw new IllegalArgumentException("Date basis is required.");
+    }
+
+    if (from != null && to != null && from.isAfter(to)) {
+        throw new IllegalArgumentException(
+                "From date cannot be after the to date.");
+    }
+
+    String dateColumn = switch (dateBasis) {
+        case DOCUMENT_DATE -> "doc_date";
+        case DUE_DATE -> "due_date";
+    };
+
+    String dateConditions =
+            (from != null ? " AND " + dateColumn + " >= :fromDate" : "")
+            + (to != null ? " AND " + dateColumn + " <= :toDate" : "");
 
 		String sql = "WITH active_bills AS ("
 				+ "SELECT id, bill_doc, department_code, due_date, bill_amount "
 				+ "FROM bills WHERE archived_at IS NULL"
+				+ dateConditions
 				+ "), payment_totals AS ("
 				+ "SELECT p.bill_id, " + PaymentLedgerSql.activeAmountSum("p") + " AS amount_paid "
 				+ "FROM payments p JOIN active_bills b ON b.id = p.bill_id GROUP BY p.bill_id"
@@ -229,9 +263,20 @@ public class BillRepository {
 				+ "ORDER BY p.priority_rank NULLS LAST";
 
 		return safely("Unable to retrieve dashboard summary.", () -> {
-			List<DashboardRow> rows = jdbcClient.sql(sql)
-					.param("businessDate", businessDate)
-					.query((resultSet, rowNumber) -> new DashboardRow(
+
+    var statement = jdbcClient.sql(sql)
+            .param("businessDate", businessDate);
+
+    if (from != null) {
+        statement = statement.param("fromDate", from);
+    }
+
+    if (to != null) {
+        statement = statement.param("toDate", to);
+    }
+
+    List<DashboardRow> rows = statement
+            .query((resultSet, rowNumber) -> new DashboardRow(
 							resultSet.getLong("total_bills"),
 							resultSet.getBigDecimal("total_bill_amount"),
 							resultSet.getBigDecimal("total_amount_paid"),

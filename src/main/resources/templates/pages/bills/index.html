@@ -5,13 +5,20 @@
   <th:block th:fragment="billsContent">
     <section class="bill-management" aria-labelledby="bills-page-title">
       <div class="page-heading">
-        <div>
-          <p class="eyebrow">Financial records</p>
-          <h1 id="bills-page-title" class="page-title">Bills</h1>
-          <p class="page-subtitle">Search, review and manage bill records across departments.</p>
-        </div>
-        <button id="create-bill" class="btn btn-primary" type="button">Create bill</button>
+        <h1 id="bills-page-title" class="page-title">Bills</h1>
       </div>
+
+      <button id="create-bill"
+              class="btn btn-primary floating-create-button"
+              type="button"
+              aria-label="Create bill"
+              aria-haspopup="dialog"
+              title="Create bill">
+        <img class="icon"
+            th:src="@{/icons/plus.svg}"
+            alt=""
+            aria-hidden="true">
+      </button>
 
       <details class="icd-legend">
         <summary>ICD status scale</summary>
@@ -93,11 +100,40 @@
         </form>
       </details>
 
-      <div class="bill-action-legend" role="group" aria-label="Bill row actions">
-        <span><img class="icon" th:src="@{/icons/eye.svg}" alt="" aria-hidden="true"> Details</span>
-        <span><img class="icon" th:src="@{/icons/pencil.svg}" alt="" aria-hidden="true"> Edit</span>
-        <span><img class="icon" th:src="@{/icons/archive.svg}" alt="" aria-hidden="true"> Archive</span>
-        <span><img class="icon" th:src="@{/icons/archive-restore.svg}" alt="" aria-hidden="true"> Restore</span>
+      <div class="bill-action-legend"
+          role="group"
+          aria-label="Bill row actions">
+
+        <span>
+          <img class="icon" th:src="@{/icons/eye.svg}"
+              alt="" aria-hidden="true">
+          Details
+        </span>
+
+        <span>
+          <img class="icon" th:src="@{/icons/pencil.svg}"
+              alt="" aria-hidden="true">
+          Edit
+        </span>
+
+        <span>
+          <img class="icon" th:src="@{/icons/indian-rupee.svg}"
+              alt="" aria-hidden="true">
+          Record payment
+        </span>
+
+        <span>
+          <img class="icon" th:src="@{/icons/archive.svg}"
+              alt="" aria-hidden="true">
+          Archive
+        </span>
+
+        <span>
+          <img class="icon" th:src="@{/icons/archive-restore.svg}"
+              alt="" aria-hidden="true">
+          Restore
+        </span>
+
       </div>
 
       <div id="bill-error" class="bill-message bill-message-error" role="alert" hidden></div>

@@ -20,7 +20,6 @@ import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.csrf.CsrfFilter;
 
@@ -97,6 +96,10 @@ public class SecurityConfiguration {
 						.requestMatchers("/api/bills", "/api/bills/**").hasRole("USER")
 						.requestMatchers("/api/payments", "/api/payments/**").hasRole("USER")
 						.requestMatchers("/api/excel-imports", "/api/excel-imports/**").hasRole("USER")
+						.requestMatchers(
+								"/api/dashboard",
+								"/api/dashboard/**")
+						.hasRole("USER")
 						.anyRequest().authenticated())
 				.exceptionHandling(exceptionHandling -> exceptionHandling
 						.defaultAuthenticationEntryPointFor(apiAuthenticationEntryPoint, apiMatcher)

@@ -10,6 +10,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.hamcrest.Matchers.containsString;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 
 import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
@@ -60,7 +62,7 @@ class ExcelImportServiceIntegrationTests {
 
 	private static final String DEPARTMENT_CODE = "0007";
 	private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Kolkata");
-	private static final String[] HEADER_LABELS = {"Bill Doc", "Document Date", "Due Date", "Bill Amount"};
+	private static final String[] HEADER_LABELS = { "Bill Doc", "Document Date", "Due Date", "Bill Amount" };
 	@Autowired
 	private ExcelImportService importService;
 
@@ -159,8 +161,7 @@ class ExcelImportServiceIntegrationTests {
 		assertEquals(0, billCount(firstBillDoc, secondBillDoc));
 		assertEquals(beforeDashboard.totalBills(), dashboardService.loadDashboard().totalBills());
 
-		ExcelImportDetailsResponse completed =
-				importService.confirm(staged.excelImport().id(), false, actor);
+		ExcelImportDetailsResponse completed = importService.confirm(staged.excelImport().id(), false, actor);
 		assertEquals(ExcelImportStatus.COMPLETED, completed.excelImport().status());
 		assertEquals(2L, completed.excelImport().rowCounts().get("INSERTED"));
 		assertEquals(0, billAmount(firstBillDoc).compareTo(new BigDecimal("1234.50")));
@@ -178,8 +179,7 @@ class ExcelImportServiceIntegrationTests {
 		assertEquals(beforeDashboard.totalBillAmount().add(new BigDecimal("1259.75")),
 				afterDashboard.totalBillAmount());
 
-		ExcelImportDetailsResponse repeated =
-				importService.confirm(staged.excelImport().id(), false, actor);
+		ExcelImportDetailsResponse repeated = importService.confirm(staged.excelImport().id(), false, actor);
 		assertEquals(ExcelImportStatus.COMPLETED, repeated.excelImport().status());
 		assertEquals(2, billCount(firstBillDoc, secondBillDoc));
 	}
@@ -199,8 +199,7 @@ class ExcelImportServiceIntegrationTests {
 				() -> importService.confirm(staged.excelImport().id(), false, actor));
 		assertEquals(0, billCount(secondBillDoc));
 
-		ExcelImportDetailsResponse completed =
-				importService.confirm(staged.excelImport().id(), true, actor);
+		ExcelImportDetailsResponse completed = importService.confirm(staged.excelImport().id(), true, actor);
 		assertEquals(ExcelImportStatus.COMPLETED, completed.excelImport().status());
 		assertEquals(1L, completed.excelImport().rowCounts().get("INSERTED"));
 		assertEquals(new BigDecimal("999.00"), billAmount(firstBillDoc));
@@ -236,8 +235,7 @@ class ExcelImportServiceIntegrationTests {
 		ExcelImportDetailsResponse staged = stage(standardWorkbook(false, false));
 
 		assertEquals(ExcelImportRowStatus.UNCHANGED, staged.rows().get(0).status());
-		ExcelImportDetailsResponse completed =
-				importService.confirm(staged.excelImport().id(), false, actor);
+		ExcelImportDetailsResponse completed = importService.confirm(staged.excelImport().id(), false, actor);
 		assertEquals(1L, completed.excelImport().rowCounts().get("UNCHANGED"));
 		assertEquals(existingBillId, jdbcTemplate.queryForObject(
 				"SELECT id FROM bills WHERE bill_doc = ?", Long.class, firstBillDoc));
@@ -279,10 +277,10 @@ class ExcelImportServiceIntegrationTests {
 		CountDownLatch start = new CountDownLatch(1);
 		ExecutorService executor = Executors.newFixedThreadPool(2);
 		try {
-			Future<ExcelImportDetailsResponse> first =
-					executor.submit(() -> confirmAfterBarrier(staged.excelImport().id(), ready, start));
-			Future<ExcelImportDetailsResponse> second =
-					executor.submit(() -> confirmAfterBarrier(staged.excelImport().id(), ready, start));
+			Future<ExcelImportDetailsResponse> first = executor
+					.submit(() -> confirmAfterBarrier(staged.excelImport().id(), ready, start));
+			Future<ExcelImportDetailsResponse> second = executor
+					.submit(() -> confirmAfterBarrier(staged.excelImport().id(), ready, start));
 			assertTrue(ready.await(5, TimeUnit.SECONDS));
 			start.countDown();
 			assertEquals(ExcelImportStatus.COMPLETED, first.get(20, TimeUnit.SECONDS).excelImport().status());
@@ -292,8 +290,7 @@ class ExcelImportServiceIntegrationTests {
 					"SELECT COUNT(*) FROM bill_audit_events WHERE actor_username = ? "
 							+ "AND changes #>> '{after,source}' = 'EXCEL_IMPORT'",
 					Integer.class, username));
-		}
-		finally {
+		} finally {
 			start.countDown();
 			executor.shutdownNow();
 			assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS));
@@ -314,8 +311,7 @@ class ExcelImportServiceIntegrationTests {
 					"SELECT COUNT(*) FROM excel_import_rows WHERE import_id = ? "
 							+ "AND processing_status = 'STAGED'",
 					Integer.class, staged.excelImport().id()));
-		}
-		finally {
+		} finally {
 			jdbcTemplate.execute("ALTER TABLE bill_audit_events "
 					+ "DROP CONSTRAINT chk_test_reject_excel_import_audit");
 		}
@@ -358,11 +354,12 @@ class ExcelImportServiceIntegrationTests {
 				.andExpect(jsonPath("$.worksheets[0].name").value("Bills"))
 				.andExpect(header().string("Cache-Control",
 						org.hamcrest.Matchers.containsString("no-store")));
-
 		mockMvc.perform(get("/imports").with(databaseUser()))
 				.andExpect(status().isOk())
-				.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
-						.string(org.hamcrest.Matchers.containsString("Stage a workbook")));
+				.andExpect(content().string(
+						containsString("id=\"import-upload-dialog\"")))
+				.andExpect(content().string(
+						containsString("id=\"stage-workbook\"")));
 	}
 
 	@Test
@@ -404,8 +401,7 @@ class ExcelImportServiceIntegrationTests {
 				throw new IllegalStateException("Concurrent confirmation test did not start.");
 			}
 			return importService.confirm(importId, false, actor);
-		}
-		finally {
+		} finally {
 			SecurityContextHolder.clearContext();
 		}
 	}
@@ -419,7 +415,8 @@ class ExcelImportServiceIntegrationTests {
 		try (XSSFWorkbook workbook = new XSSFWorkbook(); ByteArrayOutputStream output = new ByteArrayOutputStream()) {
 			Sheet sheet = workbook.createSheet("Bills");
 			Row header = sheet.createRow(0);
-			String[] labels = standardHeaders ? HEADER_LABELS : new String[] {"Field 1", "Field 2", "Field 3", "Field 4"};
+			String[] labels = standardHeaders ? HEADER_LABELS
+					: new String[] { "Field 1", "Field 2", "Field 3", "Field 4" };
 			for (int index = 0; index < labels.length; index++) {
 				header.createCell(index).setCellValue(labels[index]);
 			}

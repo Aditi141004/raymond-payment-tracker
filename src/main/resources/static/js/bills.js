@@ -376,7 +376,7 @@
       edit: "pencil",
       archive: "archive",
       restore: "archive-restore",
-      "record-payment": "credit-card",
+      "record-payment": "indian-rupee",
     })[action]}.svg`;
     button.append(icon);
     return button;

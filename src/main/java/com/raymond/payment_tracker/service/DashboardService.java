@@ -18,6 +18,7 @@ import com.raymond.payment_tracker.dto.DashboardData.DashboardPriorityBill;
 import com.raymond.payment_tracker.repository.BillRepository;
 import com.raymond.payment_tracker.repository.BillRepository.DashboardBill;
 import com.raymond.payment_tracker.repository.BillRepository.DashboardSnapshot;
+import com.raymond.payment_tracker.enums.DashboardDateBasis;
 
 @Service
 @PreAuthorize("hasRole('USER')")
@@ -37,7 +38,24 @@ public class DashboardService {
 
 	@Transactional(readOnly = true)
 	public DashboardData loadDashboard() {
-		DashboardSnapshot snapshot = billRepository.findDashboardSnapshot(businessDate());
+		return loadDashboard(
+				DashboardDateBasis.DOCUMENT_DATE,
+				null,
+				null);
+	}
+
+	@Transactional(readOnly = true)
+	public DashboardData loadDashboard(
+			DashboardDateBasis dateBasis,
+			LocalDate from,
+			LocalDate to) {
+
+		DashboardSnapshot snapshot =
+				billRepository.findDashboardSnapshot(
+						businessDate(),
+						dateBasis,
+						from,
+						to);
 		List<DashboardPriorityBill> priorityBills = snapshot.priorityBills().stream()
 				.map(this::toPriorityBill)
 				.toList();
