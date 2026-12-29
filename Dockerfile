@@ -14,19 +14,17 @@ RUN npm run build:css
 
 
 # Stage 2: Build Spring Boot application
-FROM eclipse-temurin:21-jdk-jammy AS backend-builder
+FROM maven:3.10.2-eclipse-temurin-21 AS backend-builder
 
 WORKDIR /build
 
-COPY pom.xml mvnw ./
+COPY pom.xml ./
 COPY .mvn/ ./.mvn/
 
 COPY --from=frontend-builder /build/src/ ./src/
 
-RUN sed -i 's/\r$//' mvnw \
-    && chmod +x mvnw \
-    && ./mvnw -B -ntp -DskipTests package
-
+RUN mvn -version \
+    && mvn -B -ntp -DskipTests package
 
 # Stage 3: Production runtime
 FROM eclipse-temurin:21-jre-jammy AS runtime
